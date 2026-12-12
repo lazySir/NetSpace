@@ -29,9 +29,10 @@ from monitoring import MonitorController
 from network_store import NetworkStore
 from device_check import SERVICES, probe_tcp_port
 from web_header_check import CHECKS_BY_SCHEME, check_http_headers
+from camera_check import CAMERA_PORTS, check_camera_services
 
 
-VERSION = '1.19.0'
+VERSION = '1.20.0'
 DEVICE_CHECK_FRESH_SECONDS = 300
 RESOURCE_ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
 WEB_ROOT = RESOURCE_ROOT / 'web'
@@ -61,7 +62,8 @@ def content_security_policy():
 
 
 class ScanState:
-    def __init__(self, interfaces_provider, scanner, store, port_probe=None, web_header_checker=None):
+    def __init__(self, interfaces_provider, scanner, store, port_probe=None, web_header_checker=None,
+                 camera_checker=None):
         self.interfaces_provider = interfaces_provider
         self.scanner = scanner
         self.lock = threading.RLock()
@@ -83,6 +85,11 @@ class ScanState:
         self.web_header_check_cancel = None
         self.web_header_check_thread = None
         self.web_header_checker = web_header_checker
+        self.camera_check = {'status': 'idle', 'completed': 0, 'total': len(CAMERA_PORTS), 'results': [],
+                             'networkId': None, 'deviceKey': None, 'scanId': None, 'runId': None}
+        self.camera_check_cancel = None
+        self.camera_check_thread = None
+        self.camera_checker = camera_checker
         self.persistence_lock = threading.RLock()
         self.monitor_settings_lock = threading.RLock()
         self.maintenance = False
@@ -103,6 +110,7 @@ class ScanState:
                                       'scanInterfaceId': self.scan_interface_id,
                                       'deviceCheck': self.device_check,
                                       'webHeaderCheck': self.web_header_check,
+                                      'cameraCheck': self.camera_check,
                                       'maintenance': self.maintenance,
                                       'dataRevision': self.data_revision})
         snapshot['monitor'] = self.monitor_snapshot()
@@ -116,6 +124,10 @@ class ScanState:
         with self.lock:
             return copy.deepcopy(self.web_header_check)
 
+    def camera_check_snapshot(self):
+        with self.lock:
+            return copy.deepcopy(self.camera_check)
+
     @staticmethod
     def _task_active(value):
         return value['status'] == 'checking'
@@ -123,7 +135,7 @@ class ScanState:
     def is_scanning(self):
         with self.lock:
             return (self.maintenance or self.status == 'scanning' or self._task_active(self.device_check) or
-                    self._task_active(self.web_header_check))
+                    self._task_active(self.web_header_check) or self._task_active(self.camera_check))
 
     def cancel_device_check(self, run_id):
         if not isinstance(run_id, str) or re.fullmatch(r'[0-9a-f]{32}', run_id) is None:
@@ -143,6 +155,16 @@ class ScanState:
                     self.web_header_check['runId'] != run_id):
                 return False
             self.web_header_check_cancel.set()
+            return True
+
+    def cancel_camera_check(self, run_id):
+        if not isinstance(run_id, str) or re.fullmatch(r'[0-9a-f]{32}', run_id) is None:
+            raise ValueError('停止检查请求缺少有效的运行标识，请刷新页面后重试。')
+        with self.lock:
+            if (self.camera_check['status'] != 'checking' or self.camera_check_cancel is None or
+                    self.camera_check['runId'] != run_id):
+                return False
+            self.camera_check_cancel.set()
             return True
 
     def _resolve_check_target(self, network_id, device_key, expected_scan_id):
@@ -226,7 +248,8 @@ class ScanState:
             with self.lock:
                 if self.stopping.is_set() or self.closed:
                     raise ValueError('应用正在退出。')
-                if self.maintenance or self.status == 'scanning' or self.device_check['status'] == 'checking' or self.web_header_check['status'] == 'checking':
+                if (self.maintenance or self.status == 'scanning' or self._task_active(self.device_check) or
+                        self._task_active(self.web_header_check) or self._task_active(self.camera_check)):
                     return False
                 target, source_ip, scan_id = self._resolve_check_target(network_id, device_key, scan_id)
                 self.web_header_check = {'status': 'idle', 'completed': 0, 'total': 0, 'results': [],
@@ -261,7 +284,8 @@ class ScanState:
             with self.lock:
                 if self.stopping.is_set() or self.closed:
                     raise ValueError('应用正在退出。')
-                if self.maintenance or self.status == 'scanning' or self.device_check['status'] == 'checking' or self.web_header_check['status'] == 'checking':
+                if (self.maintenance or self.status == 'scanning' or self._task_active(self.device_check) or
+                        self._task_active(self.web_header_check) or self._task_active(self.camera_check)):
                     return False
                 target, source_ip, scan_id = self._resolve_check_target(network_id, device_key, scan_id)
                 service = self.device_check
@@ -291,6 +315,83 @@ class ScanState:
         finally:
             self.persistence_lock.release()
         return True
+
+    def start_camera_check(self, network_id, device_key, scan_id, authorized):
+        if authorized is not True:
+            raise ValueError('请先确认你已获得此设备所有者授权。')
+        if type(scan_id) is not int or scan_id <= 0:
+            raise ValueError('发现记录标识无效，请刷新页面后重试。')
+        if not self.persistence_lock.acquire(blocking=False):
+            return False
+        try:
+            with self.lock:
+                if self.stopping.is_set() or self.closed:
+                    raise ValueError('应用正在退出。')
+                if (self.maintenance or self.status == 'scanning' or self._task_active(self.device_check) or
+                        self._task_active(self.web_header_check) or self._task_active(self.camera_check)):
+                    return False
+                target, source_ip, scan_id = self._resolve_check_target(network_id, device_key, scan_id)
+                cancel_event = threading.Event()
+                self.camera_check_cancel = cancel_event
+                self.camera_check = {'status': 'checking', 'completed': 0, 'total': len(CAMERA_PORTS),
+                                     'results': [], 'networkId': network_id, 'deviceKey': device_key,
+                                     'scanId': scan_id, 'runId': uuid.uuid4().hex}
+                thread = threading.Thread(target=self._run_camera_check, args=(target, source_ip, cancel_event),
+                                          daemon=True, name='netspace-camera-check')
+                self.camera_check_thread = thread
+                try:
+                    thread.start()
+                except Exception:
+                    self.camera_check = {**self.camera_check, 'status': 'error'}
+                    self.camera_check_cancel = None
+                    raise
+        finally:
+            self.persistence_lock.release()
+        return True
+
+    @staticmethod
+    def _safe_camera_results(value):
+        if not isinstance(value, dict) or not isinstance(value.get('results'), list):
+            return []
+        safe = []
+        for port in CAMERA_PORTS:
+            item = next((entry for entry in value['results']
+                         if isinstance(entry, dict) and type(entry.get('port')) is int
+                         and entry['port'] == port), None)
+            if item is None:
+                continue
+            status = item.get('status')
+            if status not in {'rtsp_detected', 'open_unidentified', 'closed', 'no_response', 'unavailable'}:
+                status = 'unavailable'
+            safe.append({'port': port, 'status': status})
+        return safe
+
+    def _run_camera_check(self, target, source_ip, cancel_event):
+        try:
+            def progress(done, _total):
+                completed = max(0, min(len(CAMERA_PORTS), int(done)))
+                with self.lock:
+                    if self.camera_check_cancel is cancel_event:
+                        self.camera_check = {**self.camera_check, 'completed': completed}
+
+            checker = self.camera_checker or check_camera_services
+            value = checker(target, source_ip, cancel_event, progress=progress)
+            results = self._safe_camera_results(value)
+            with self.lock:
+                if self.camera_check_cancel is cancel_event:
+                    status = ('cancelled' if cancel_event.is_set() or self.stopping.is_set() else
+                              'complete' if len(results) == len(CAMERA_PORTS) else 'error')
+                    self.camera_check = {**self.camera_check, 'status': status, 'completed': len(results),
+                                         'total': len(CAMERA_PORTS), 'results': results}
+                    self.camera_check_cancel = None
+        except Exception:
+            # Do not expose or log peer-controlled response bodies or exceptions.
+            LOGGER.error('Camera service clue check failed')
+            with self.lock:
+                if self.camera_check_cancel is cancel_event:
+                    self.camera_check = {**self.camera_check, 'status': 'error', 'completed': 0,
+                                         'total': len(CAMERA_PORTS), 'results': []}
+                    self.camera_check_cancel = None
 
     @staticmethod
     def _safe_web_header_results(value, allowed_ports):
@@ -430,7 +531,8 @@ class ScanState:
                         raise ValueError('应用正在退出。')
                     if (self.maintenance or self.status == 'scanning' or
                             self._task_active(self.device_check) or
-                            self._task_active(self.web_header_check)):
+                            self._task_active(self.web_header_check) or
+                            self._task_active(self.camera_check)):
                         return None
                     self.maintenance = True
                 try:
@@ -444,13 +546,15 @@ class ScanState:
                             self.progress = {'phase': 'idle', 'completed': 0, 'total': 0,
                                              'message': '准备发现设备'}
                         for key, cancel_field in (('device_check', 'device_check_cancel'),
-                                                  ('web_header_check', 'web_header_check_cancel')):
+                                                  ('web_header_check', 'web_header_check_cancel'),
+                                                  ('camera_check', 'camera_check_cancel')):
                             current = getattr(self, key)
                             if current.get('networkId') == network_id:
                                 cancel = getattr(self, cancel_field)
                                 if cancel is not None:
                                     cancel.set()
-                                setattr(self, key, {'status': 'idle', 'completed': 0, 'total': 0,
+                                total = len(CAMERA_PORTS) if key == 'camera_check' else 0
+                                setattr(self, key, {'status': 'idle', 'completed': 0, 'total': total,
                                                     'results': [], 'networkId': None, 'deviceKey': None,
                                                     'scanId': None, 'runId': None})
                                 setattr(self, cancel_field, None)
@@ -468,6 +572,8 @@ class ScanState:
                 self.device_check_cancel.set()
             if self.web_header_check_cancel is not None:
                 self.web_header_check_cancel.set()
+            if self.camera_check_cancel is not None:
+                self.camera_check_cancel.set()
         self.monitor.close()
         # An in-progress scanner can finish later, but cannot save after close.
         with self.persistence_lock:
@@ -483,7 +589,8 @@ class ScanState:
         with self.lock:
             if self.stopping.is_set():
                 raise ValueError('应用正在退出')
-            if self.maintenance or self.status == 'scanning' or self.device_check['status'] == 'checking' or self.web_header_check['status'] == 'checking':
+            if (self.maintenance or self.status == 'scanning' or self._task_active(self.device_check) or
+                    self._task_active(self.web_header_check) or self._task_active(self.camera_check)):
                 return False
             if self.interfaces is None:
                 self.get_interfaces()
@@ -655,6 +762,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._respond(200, self.server.state.device_check_snapshot())
         elif path == '/api/web-header-check':
             self._respond(200, self.server.state.web_header_check_snapshot())
+        elif path == '/api/camera-check':
+            self._respond(200, self.server.state.camera_check_snapshot())
         elif path == '/api/backup':
             if urlsplit(self.path).query:
                 self._respond(400, {'error': '备份接口不接受查询参数'})
@@ -749,6 +858,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         if path not in ('/api/scan', '/api/shutdown', '/api/profile', '/api/events/read',
                         '/api/monitor', '/api/device-check', '/api/device-check/cancel',
                         '/api/web-header-check', '/api/web-header-check/cancel',
+                        '/api/camera-check', '/api/camera-check/cancel',
                         '/api/data-cleanup'):
             self._respond(404, {'error': '接口不存在'})
             return
@@ -779,6 +889,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                     self.server.state.device_check_cancel.set()
                 if self.server.state.web_header_check_cancel is not None:
                     self.server.state.web_header_check_cancel.set()
+                if self.server.state.camera_check_cancel is not None:
+                    self.server.state.camera_check_cancel.set()
             self.server.state.monitor.close()
             self._respond(200, {'status': 'stopped'})
             threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -800,7 +912,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                     self._respond(200, {'deleted': True, **outcome})
                 return
             if path in ('/api/device-check', '/api/device-check/cancel',
-                        '/api/web-header-check', '/api/web-header-check/cancel'):
+                        '/api/web-header-check', '/api/web-header-check/cancel',
+                        '/api/camera-check', '/api/camera-check/cancel'):
                 expected_origin = 'http://' + self.headers.get('Host', '').lower()
                 if self.headers.get('Origin') != expected_origin:
                     self._respond(403, {'error': '请从当前 NetSpace 页面启动这项检查'})
@@ -817,19 +930,29 @@ class RequestHandler(BaseHTTPRequestHandler):
                     cancelled = self.server.state.cancel_web_header_check(data['runId'])
                     self._respond(200, {'cancelled': cancelled})
                     return
+                if path == '/api/camera-check/cancel':
+                    if set(data) != {'runId'}:
+                        raise ValueError('停止检查请求字段无效，请刷新页面后重试。')
+                    cancelled = self.server.state.cancel_camera_check(data['runId'])
+                    self._respond(200, {'cancelled': cancelled})
+                    return
                 if set(data) != {'networkId', 'deviceKey', 'scanId', 'authorized'}:
                     raise ValueError('检查请求字段无效，请刷新页面后重试。')
                 if path == '/api/device-check':
                     started = self.server.state.start_device_check(
                         data['networkId'], data['deviceKey'], data['scanId'], data['authorized'])
-                else:
+                elif path == '/api/web-header-check':
                     started = self.server.state.start_web_header_check(
+                        data['networkId'], data['deviceKey'], data['scanId'], data['authorized'])
+                else:
+                    started = self.server.state.start_camera_check(
                         data['networkId'], data['deviceKey'], data['scanId'], data['authorized'])
                 if not started:
                     self._respond(409, {'error': '请等待当前发现或检查任务结束。'})
                 else:
                     snapshot = (self.server.state.device_check_snapshot() if path == '/api/device-check'
-                                else self.server.state.web_header_check_snapshot())
+                                else self.server.state.web_header_check_snapshot() if path == '/api/web-header-check'
+                                else self.server.state.camera_check_snapshot())
                     self._respond(202, snapshot)
                 return
             if path == '/api/profile':
@@ -864,7 +987,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             LOGGER.exception('Cannot start scan')
             message = (str(error) if path == '/api/scan' else
                        '无法完成设备检查，请检查授权和最新发现结果后重试。'
-                       if path.startswith(('/api/device-check', '/api/web-header-check')) else
+                       if path.startswith(('/api/device-check', '/api/web-header-check', '/api/camera-check')) else
                        '保存本地记录失败，请检查存储空间后重试')
             self._respond(503, {'error': message})
 
@@ -873,7 +996,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 
 
 def create_server(host='127.0.0.1', port=8765, interfaces_provider=None, scanner=None,
-                  store=None, port_probe=None, web_header_checker=None):
+                  store=None, port_probe=None, web_header_checker=None, camera_checker=None):
     if host != '127.0.0.1':
         raise ValueError('NetSpace only listens on 127.0.0.1')
     if interfaces_provider is None or scanner is None:
@@ -881,7 +1004,7 @@ def create_server(host='127.0.0.1', port=8765, interfaces_provider=None, scanner
         interfaces_provider = interfaces_provider or list_interfaces
         scanner = scanner or scan_network
     state = ScanState(interfaces_provider, scanner, store if store is not None else NetworkStore(),
-                      port_probe=port_probe, web_header_checker=web_header_checker)
+                      port_probe=port_probe, web_header_checker=web_header_checker, camera_checker=camera_checker)
     try:
         return NetSpaceServer((host, port), state)
     except Exception:

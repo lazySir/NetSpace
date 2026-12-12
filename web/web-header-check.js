@@ -30,6 +30,7 @@ export function createWebHeaderCheck({ ui, api, readContext, rerender }) {
     else if (current.historical) reason = '历史快照仅供查看，请返回当前网络。';
     else if (current.booting) reason = '正在连接本机服务，请稍候。';
     else if (current.scanning) reason = '正在发现设备，完成后才能开始检查。';
+    else if (current.otherChecking) reason = '其他检查正在进行，请等待本次检查结束。';
     else if (!result?.networkId || !Number.isSafeInteger(result.scanId) || result.scanId <= 0 || !device?.deviceKey || !current.current) reason = '请先在当前网络发现设备，再选择一台其他设备。';
     else if (device.kind === 'self') reason = '这里检查其他设备，请选择路由器或另一台设备。';
     else if (!Number.isFinite(age) || age < -30000 || age > 300000) reason = '设备记录已超过 5 分钟，请重新发现设备后再检查。';

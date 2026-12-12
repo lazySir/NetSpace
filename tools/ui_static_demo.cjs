@@ -6,12 +6,13 @@ const path = require('node:path');
 const { chromium } = require('../.tools/qa/node_modules/playwright');
 
 const root = path.resolve(process.argv[2] || 'artifacts/static-site');
-const screenshots = path.resolve('docs/images');
+const screenshots = path.resolve(process.env.NETSPACE_DOC_IMAGES || 'docs/images');
 const failures = [];
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const forbidden = ['/api/', 'app.js', 'api.js', 'device-check.js', 'workspace.js', 'fetch(', 'XMLHttpRequest', 'WebSocket'];
 
 async function run() {
+  fs.mkdirSync(screenshots, { recursive: true });
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'assets/static-demo.js'), 'utf8');
   assert.equal(fs.existsSync(path.join(root, 'THREE-LICENSE.txt')), true, 'redistributed Three.js assets include their license');
@@ -57,13 +58,21 @@ async function run() {
     await page.locator('#motion-toggle').click();
     assert.equal(await page.locator('#motion-toggle').getAttribute('aria-pressed'), 'false');
     await page.locator('#reset-view').click();
+    const requestCount = requests.length;
+    await page.locator('#camera-demo-open').click();
+    assert.equal(await page.locator('#camera-demo-dialog').isVisible(), true);
+    assert.match(await page.locator('#camera-demo-dialog').textContent(), /固定虚构结果/);
+    assert.equal(await page.locator('#camera-demo-results li').count(), 3);
+    assert.equal(requests.length, requestCount, 'camera examples make no detection requests');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'camera-demo-open');
     await page.screenshot({ path: path.join(screenshots, 'netspace-static-demo.png'), fullPage: true });
     await page.setViewportSize({ width: 320, height: 900 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '320px has no horizontal overflow');
     await page.screenshot({ path: path.join(screenshots, 'netspace-static-demo-320.png'), fullPage: true });
     assert.equal(requests.every(url => url.startsWith(base + '/')), true, 'all loaded resources stay same-origin');
     assert.deepEqual(failures, []);
-    console.log(JSON.stringify({ result: 'PASS', checks: ['synthetic devices and links', 'three-dimensional scene', 'search and selection', 'motion and reset controls', '320px layout', 'no API or external requests'], loadedResources: requests.map(url => new URL(url).pathname) }));
+    console.log(JSON.stringify({ result: 'PASS', checks: ['synthetic devices and links', 'three-dimensional scene', 'search and selection', 'motion and reset controls', 'fixed camera examples', '320px layout', 'no API or external requests'], loadedResources: requests.map(url => new URL(url).pathname) }));
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

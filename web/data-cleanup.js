@@ -5,8 +5,9 @@ export function createDataCleanup(options) {
   let generation = 0, dataRevision = null;
 
   function taskBusy() {
-    return Boolean(options.isBooting() || state.maintenance || state.status === 'scanning' ||
+    return Boolean(options.isBooting() || options.isChecking?.() || state.maintenance || state.status === 'scanning' ||
       state.deviceCheck?.status === 'checking' || state.webHeaderCheck?.status === 'checking' ||
+      state.cameraCheck?.status === 'checking' ||
       state.monitor?.enabled);
   }
   function selectedNetwork() { return networks.find(item => item.id === ui['data-cleanup-network'].value) || null; }

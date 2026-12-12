@@ -41,7 +41,9 @@
         <div class="scene-footer"><span><i class="key-dot gateway"></i>网关</span><span><i class="key-dot self"></i>本机示例</span><span><i class="key-dot device"></i>其他示例设备</span><span class="controls-help">拖动旋转 · 滚轮缩放 · 选中节点</span><button id="reset-view" type="button">重置视角</button></div>
       </section>
     </section>
+    <section class="camera-demo-card" aria-labelledby="camera-demo-heading"><div><p class="eyebrow">CAMERA CLUES // FICTIONAL PREVIEW</p><h2 id="camera-demo-heading">摄像头线索，先看懂再排查。</h2><p>了解流媒体协议线索的含义与盲区。此处仅展示固定虚构结果，真实排查需要运行 Windows 完整版。</p></div><div class="camera-demo-entry"><span class="camera-demo-badge">虚构演示 · 不检测网络</span><button id="camera-demo-open" type="button">查看摄像头排查演示 <span aria-hidden="true">↗</span></button></div></section>
     <footer><span>NETSPACE / STATIC PREVIEW</span><span>虚构地址属于文档示例网段 · 不能用于定位真实设备</span></footer>
   </main>
+  <dialog id="camera-demo-dialog" class="camera-demo-dialog" aria-labelledby="camera-demo-title" aria-describedby="camera-demo-intro"><button id="camera-demo-dismiss" class="camera-demo-dismiss" type="button" aria-label="关闭摄像头排查演示">关闭 ×</button><p class="eyebrow">FIXED FICTIONAL RESULTS // 固定虚构结果</p><h2 id="camera-demo-title">摄像头线索排查演示</h2><p id="camera-demo-intro">以下不是你所在网络的结果。页面不发现设备、不发检测请求，也不连接 NetSpace 本机服务。</p><div class="camera-demo-summary"><strong>观察到 RTSP ≠ 确认偷拍</strong><p>RTSP 响应可能来自摄像头、录像机或其他流媒体设备。端口可连接，也不代表已识别协议。</p></div><ul id="camera-demo-results" class="camera-demo-results" aria-label="固定虚构流媒体结果"></ul><p class="camera-demo-boundary">本次未观察到线索，不代表没有摄像头。离线、仅用存储卡录像、4G 或隔离网络中的设备可能无法发现。真实排查也无法判断偷拍意图。</p><div class="camera-demo-actions"><button id="camera-demo-close" type="button">我了解了，关闭演示</button><a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版 ↗</a></div></dialog>
 </body>
 </html>

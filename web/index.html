@@ -112,6 +112,7 @@
             <div class="evidence-section"><h4>发现依据</h4><div class="evidence-tags" id="detail-evidence"></div></div>
             <section class="device-check-entry" aria-labelledby="device-check-heading"><div class="device-check-entry-heading"><h4 id="device-check-heading">服务暴露检查</h4><span>单台设备</span></div><p>看看这台设备是否接受常见服务连接，帮助你找到不需要开放的入口。</p><button id="device-check-open" class="compact-button" type="button" disabled aria-describedby="device-check-availability">了解并检查</button><p id="device-check-availability" class="device-check-availability" role="status">请先选择最近发现的其他设备。</p></section>
             <section class="device-check-entry web-header-check-entry" aria-labelledby="web-header-check-heading"><div class="device-check-entry-heading"><h4 id="web-header-check-heading">网页安全响应头</h4><span>仅限已开放网页端口</span></div><p>查看这台设备网页是否返回几项常见浏览器安全响应头。</p><button id="web-header-check-open" class="compact-button" type="button" disabled aria-describedby="web-header-check-availability">了解并检查</button><p id="web-header-check-availability" class="device-check-availability" role="status">请先完成这台设备的服务检查。</p></section>
+            <section class="device-check-entry camera-check-entry" aria-labelledby="camera-check-heading"><div class="device-check-entry-heading"><h4 id="camera-check-heading">摄像头线索排查</h4><span>流媒体协议线索</span></div><p>观察这一台设备的 RTSP 服务线索，辅助你核实设备用途。不能判断是否偷拍。</p><button id="camera-check-open" class="compact-button" type="button" disabled aria-describedby="camera-check-availability">了解并排查</button><p id="camera-check-availability" class="device-check-availability" role="status">请先选择最近发现的其他设备。</p></section>
             <div class="detail-explanation"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p id="detail-explanation">节点位置为模拟布局，不表示设备的实际物理位置；同网段连线不表示已验证的物理连接。</p></div>
           </div>
           <div class="details-bottom"><span class="outline-square" aria-hidden="true"></span>空间仅用于呈现网络关系</div>
@@ -176,6 +177,19 @@
     <label class="device-check-consent data-cleanup-consent" for="data-cleanup-confirm"><input id="data-cleanup-confirm" type="checkbox"><span>我确认永久删除所选网络的全部本地记录。</span></label>
     <p id="data-cleanup-message" class="device-check-error" role="status" aria-live="polite" hidden></p>
     <div class="device-check-actions"><button id="data-cleanup-close" type="button" class="button button-secondary">取消</button><button id="data-cleanup-delete" type="button" class="button data-cleanup-danger" disabled>永久删除所选网络</button></div>
+  </dialog>
+  <dialog id="camera-check-dialog" class="device-check-dialog camera-check-dialog" aria-labelledby="camera-check-title" aria-describedby="camera-check-intro">
+    <button id="camera-check-dismiss" type="button" class="device-check-dismiss" aria-label="关闭摄像头线索排查">关闭 <span aria-hidden="true">×</span></button>
+    <div class="device-check-dialog-heading"><span class="eyebrow">CAMERA CLUES // 单台设备</span><h2 id="camera-check-title">摄像头线索排查</h2><p id="camera-check-intro">只观察你选中设备的流媒体服务线索。结果不能确认摄像头，也不能判断是否偷拍。</p></div>
+    <div class="device-check-target"><span>本次排查对象</span><strong id="camera-check-target-name"></strong><span id="camera-check-target-ip" class="mono"></span></div>
+    <div class="device-check-scope"><p>固定检查 TCP 554 / 8554；端口可连接时发送一次 RTSP OPTIONS 请求。不登录、不获取或播放视频。</p><span>不会自动扩展端口或检查其他设备。关闭窗口不会停止已开始的排查。</span></div>
+    <p class="camera-check-boundary">覆盖范围有限：离线、仅用存储卡录像、使用 4G 或处于隔离网络的设备可能无法发现。未观察到线索，不代表没有摄像头。</p>
+    <label class="device-check-consent"><input id="camera-check-consent" type="checkbox"><span>我拥有或已获准检查这台设备，同意本次连接与 RTSP 请求。</span></label>
+    <div class="device-check-progress"><p id="camera-check-status" role="status" aria-live="polite">阅读说明并勾选本次授权后，再点击开始。</p><progress id="camera-check-progress" max="2" value="0" aria-label="摄像头线索排查进度" hidden></progress></div>
+    <ul id="camera-check-results" class="device-check-results camera-check-results" aria-label="本次流媒体线索"></ul>
+    <p id="camera-check-meaning" class="device-check-meaning">网络线索不能确认是否存在偷拍。</p>
+    <p id="camera-check-error" class="device-check-error" role="status" hidden></p>
+    <div class="device-check-actions"><button id="camera-check-close" type="button" class="button button-secondary">关闭窗口</button><button id="camera-check-cancel" type="button" class="button button-secondary" disabled>停止本次排查</button><button id="camera-check-start" type="button" class="button button-primary" disabled>开始排查这台设备</button></div>
   </dialog>
   <div class="toast" id="toast" role="status" hidden></div>
 </body>

@@ -2,6 +2,7 @@ import { createWorkspace } from '/workspace.js';
 import { buildDeviceCsv } from '/csv.js';
 import { createDeviceCheck } from '/device-check.js';
 import { createWebHeaderCheck } from '/web-header-check.js';
+import { createCameraCheck } from '/camera-check.js';
 import { createDataCleanup } from '/data-cleanup.js';
 import { createDeviceArchive } from '/device-archive.js';
 import { createApi } from '/api.js';
@@ -39,6 +40,7 @@ let joinedScan = false;
 let workspace = null;
 let deviceCheck = null;
 let webHeaderCheck = null;
+let cameraCheck = null;
 let dataCleanup = null;
 let deviceArchive = null;
 let backupInProgress = false;
@@ -132,6 +134,7 @@ function applyState(state) {
   realState = state; saveResult(state.result); pollFailures = 0;
   deviceCheck?.observe(state.deviceCheck);
   webHeaderCheck?.observe(state.webHeaderCheck);
+  cameraCheck?.observe(state.cameraCheck);
   workspace?.observeState(state);
   dataCleanup?.observe(state);
   if (joinedScan && state.status !== 'scanning') {
@@ -159,7 +162,7 @@ async function pollState() {
   }
 }
 async function startScan() {
-  if (stopped || scanStarting || isScanning() || deviceCheck?.busy || webHeaderCheck?.busy || !interfaceId || workspace?.replayResult) return;
+  if (stopped || scanStarting || isScanning() || deviceCheck?.busy || webHeaderCheck?.busy || cameraCheck?.busy || !interfaceId || workspace?.replayResult) return;
   if (demo) setDemo(false);
   joinedScan = false;
   scanStarting = true; realState = { ...realState, status: 'scanning', error: null, progress: { phase: 'starting', completed: 0, total: 0, message: '正在准备发现设备…' } }; render();
@@ -243,6 +246,7 @@ function selectDevice(id) {
   if (result) renderDetails(result.devices.find((device) => device.id === id), result);
   workspace?.render(result, result?.devices.find((device) => device.id === id));
   deviceCheck?.sync();
+  cameraCheck?.sync();
   for (const row of ui['device-list'].querySelectorAll('button')) row.setAttribute('aria-pressed', String(row.dataset.deviceId === id));
   scene?.setSelected(id);
 }
@@ -274,8 +278,8 @@ function render() {
   ui['demo-banner'].hidden = !demo; ui['demo-toggle'].setAttribute('aria-checked', String(demo));
   text('list-source', demo ? '虚构演示' : historical ? '历史快照' : '真实网络');
   ui['scene-mode'].classList.toggle('is-demo', demo || historical); ui['scene-mode'].lastChild.textContent = demo ? '模拟空间 · 虚构设备' : historical ? '模拟空间 · 历史快照' : '模拟空间 · 真实设备';
-  ui['interface-select'].disabled = booting || scanning || stopped || !interfaces.length || Boolean(deviceCheck?.busy || webHeaderCheck?.busy);
-  ui['scan-button'].disabled = booting || scanning || stopped || !interfaceId || historical || Boolean(deviceCheck?.busy || webHeaderCheck?.busy);
+  ui['interface-select'].disabled = booting || scanning || stopped || !interfaces.length || Boolean(deviceCheck?.busy || webHeaderCheck?.busy || cameraCheck?.busy);
+  ui['scan-button'].disabled = booting || scanning || stopped || !interfaceId || historical || Boolean(deviceCheck?.busy || webHeaderCheck?.busy || cameraCheck?.busy);
   text('scan-button-text', stopped ? '服务已停止' : scanning ? '正在发现…' : '发现设备');
   ui['export-button'].disabled = !result;
   ui['export-csv-button'].disabled = !result || !visibleDevices.length;
@@ -315,9 +319,10 @@ function render() {
   workspace?.render(result, devices.find((device) => device.id === selectedId));
   deviceCheck?.sync();
   webHeaderCheck?.sync();
+  cameraCheck?.sync();
   dataCleanup?.observe(realState);
   deviceArchive?.observe(realState);
-  if (deviceCheck?.busy || webHeaderCheck?.busy) ui['monitor-toggle'].disabled = true;
+  if (deviceCheck?.busy || webHeaderCheck?.busy || cameraCheck?.busy) ui['monitor-toggle'].disabled = true;
 }
 
 function setDemo(value) {
@@ -428,6 +433,7 @@ workspace = createWorkspace({
 });
 dataCleanup = createDataCleanup({
   ui, api, showToast, isStopped: () => stopped, isBooting: () => booting,
+  isChecking: () => Boolean(deviceCheck?.busy || webHeaderCheck?.busy || cameraCheck?.busy),
   onDeleted: async (networkId, revision) => {
     if (!Number.isInteger(realState.dataRevision) || revision > realState.dataRevision) {
       realResults.clear(); selectedId = null; lastRealSelection = null;
@@ -436,9 +442,9 @@ dataCleanup = createDataCleanup({
         next.status = 'idle'; next.result = null; next.error = null; next.scanInterfaceId = null;
         next.progress = { phase: 'idle', completed: 0, total: 0, message: '准备发现设备' };
       }
-      for (const key of ['deviceCheck', 'webHeaderCheck']) {
+      for (const key of ['deviceCheck', 'webHeaderCheck', 'cameraCheck']) {
         if (next[key]?.networkId === networkId)
-          next[key] = { status: 'idle', completed: 0, total: key === 'deviceCheck' ? 7 : 0,
+          next[key] = { status: 'idle', completed: 0, total: key === 'deviceCheck' ? 7 : key === 'cameraCheck' ? 2 : 0,
             results: [], networkId: null, deviceKey: null, scanId: null, runId: null };
       }
       realState = next; workspace?.observeState(realState); dataCleanup?.observe(realState); render();
@@ -454,7 +460,7 @@ deviceCheck = createDeviceCheck({
   ui, api, rerender: render,
   readContext: () => {
     const result = activeResult();
-    return { result, device: result?.devices.find(device => device.id === selectedId), demo, historical: Boolean(workspace?.replayResult), stopped, booting, scanning: isScanning(),
+    return { result, device: result?.devices.find(device => device.id === selectedId), demo, historical: Boolean(workspace?.replayResult), stopped, booting, scanning: isScanning(), otherChecking: Boolean(webHeaderCheck?.busy || cameraCheck?.busy),
       current: Boolean(result?.networkId && realState.result?.networkId === result.networkId && realState.result?.scanId === result.scanId && realState.result?.scannedAt === result.scannedAt) };
   },
 });
@@ -462,11 +468,19 @@ webHeaderCheck = createWebHeaderCheck({
   ui, api, rerender: render,
   readContext: () => {
     const result = activeResult();
-    return { result, device: result?.devices.find(device => device.id === selectedId), serviceCheck: deviceCheck?.snapshot(), demo, historical: Boolean(workspace?.replayResult), stopped, booting, scanning: isScanning(),
+    return { result, device: result?.devices.find(device => device.id === selectedId), serviceCheck: deviceCheck?.snapshot(), demo, historical: Boolean(workspace?.replayResult), stopped, booting, scanning: isScanning(), otherChecking: Boolean(deviceCheck?.busy || cameraCheck?.busy),
       current: Boolean(result?.networkId && realState.result?.networkId === result.networkId && realState.result?.scanId === result.scanId && realState.result?.scannedAt === result.scannedAt) };
   },
 });
-window.addEventListener('pagehide', () => { clearTimeout(pollTimer); deviceArchive?.destroy(); deviceCheck?.destroy(); webHeaderCheck?.destroy(); dataCleanup?.destroy(); workspace?.destroy(); scene?.destroy(); });
+cameraCheck = createCameraCheck({
+  ui, api, rerender: render,
+  readContext: () => {
+    const result = activeResult();
+    return { result, device: result?.devices.find(device => device.id === selectedId), demo, historical: Boolean(workspace?.replayResult), stopped, booting, scanning: isScanning(), otherChecking: Boolean(deviceCheck?.busy || webHeaderCheck?.busy),
+      current: Boolean(result?.networkId && realState.result?.networkId === result.networkId && realState.result?.scanId === result.scanId && realState.result?.scannedAt === result.scannedAt) };
+  },
+});
+window.addEventListener('pagehide', () => { clearTimeout(pollTimer); deviceArchive?.destroy(); deviceCheck?.destroy(); webHeaderCheck?.destroy(); cameraCheck?.destroy(); dataCleanup?.destroy(); workspace?.destroy(); scene?.destroy(); });
 updateRotate();
 initializeScene();
 initialize().then(() => workspace.initialize());

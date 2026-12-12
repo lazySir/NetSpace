@@ -80,6 +80,27 @@ motionPreference.addEventListener('change', event => {
 });
 document.querySelector('#reset-view').addEventListener('click', () => scene?.reset());
 
+// Fixed local examples only. Opening this dialog performs no network detection.
+const cameraExamples = [
+  ['192.0.2.58 · TCP 554', '观察到 RTSP 响应', '可能来自摄像头、录像机或其他流媒体设备；不能确认偷拍。', 'rtsp'],
+  ['192.0.2.31 · TCP 8554', '端口可连接，未识别协议', '仅有连接线索，尚不能判断设备是否提供视频。', 'unknown'],
+  ['192.0.2.93 · TCP 554', '未响应', '可能受设备状态、网络隔离或设置影响，结果仍属未知。', 'unanswered'],
+];
+const cameraDialog = document.querySelector('#camera-demo-dialog');
+const cameraResults = document.querySelector('#camera-demo-results');
+for (const [address, outcome, explanation, kind] of cameraExamples) {
+  const row = document.createElement('li'); row.dataset.result = kind;
+  const label = document.createElement('span'); label.textContent = '虚构示例 / ' + address;
+  const title = document.createElement('strong'); title.textContent = outcome;
+  const detail = document.createElement('p'); detail.textContent = explanation;
+  row.append(label, title, detail); cameraResults.append(row);
+}
+document.querySelector('#camera-demo-open').addEventListener('click', () => cameraDialog.showModal());
+function closeCameraDemo() { cameraDialog.close(); }
+document.querySelector('#camera-demo-dismiss').addEventListener('click', closeCameraDemo);
+document.querySelector('#camera-demo-close').addEventListener('click', closeCameraDemo);
+cameraDialog.addEventListener('cancel', event => { event.preventDefault(); closeCameraDemo(); });
+
 renderList();
 updateMotionButton();
 try {

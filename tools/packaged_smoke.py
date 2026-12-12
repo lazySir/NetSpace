@@ -31,7 +31,7 @@ def main():
     def request(path, data=None, timeout=30):
         if args.no_network and path.startswith('/api/'):
             assert path in {'/api/health', '/api/state', '/api/history', '/api/device-check',
-                            '/api/web-header-check', '/api/shutdown'}
+                            '/api/web-header-check', '/api/camera-check', '/api/shutdown'}
             assert data is None or path == '/api/shutdown', 'No network tasks may start in no-network mode'
         payload = None if data is None else json.dumps(data).encode('utf-8')
         req = urllib.request.Request(base + path, data=payload,
@@ -78,7 +78,7 @@ def main():
                 raise RuntimeError('Packaged application exited before startup')
             try:
                 health = request('/api/health', timeout=1)
-                assert health == {'app': 'NetSpace', 'version': '1.19.0'}
+                assert health == {'app': 'NetSpace', 'version': '1.20.0'}
                 break
             except Exception:
                 if time.monotonic() > deadline:
@@ -99,7 +99,7 @@ def main():
     try:
         wait_start()
         checks.append('bundled runtime without Python on PATH')
-        for resource in ('/', '/app.js', '/api.js', '/device-check.js', '/device-check-report.js', '/web-header-check.js', '/data-cleanup.js', '/device-archive.js', '/archive-search.js', '/workspace.js', '/csv.js', '/identity.js', '/scene.js', '/style.css',
+        for resource in ('/', '/app.js', '/api.js', '/device-check.js', '/device-check-report.js', '/web-header-check.js', '/camera-check.js', '/data-cleanup.js', '/device-archive.js', '/archive-search.js', '/workspace.js', '/csv.js', '/identity.js', '/scene.js', '/style.css',
                          '/vendor/three.module.js', '/vendor/three.core.js', '/vendor/OrbitControls.js', '/vendor/fuse.min.js'):
             bundled = request(resource)
             assert len(bundled) > 100, resource
@@ -122,6 +122,8 @@ def main():
             assert request('/api/history')['scans'] == []
             assert request('/api/device-check')['status'] == 'idle'
             assert request('/api/web-header-check')['status'] == 'idle'
+            assert state['cameraCheck']['status'] == 'idle'
+            assert request('/api/camera-check')['status'] == 'idle'
             checks.append('discovery, monitor and device check remain idle')
             request('/api/shutdown', {})
             assert process.wait(timeout=15) == 0
