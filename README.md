@@ -6,6 +6,9 @@
   <code>NETSPACE v1.19.0</code> &nbsp; <code>WINDOWS 10 / 11</code> &nbsp; <code>LOCAL-FIRST</code>
   <br>
   <strong>扫描你的局域网，观察设备拓扑。</strong>
+  <br><br>
+  <a href="https://lazysir.github.io/NetSpace/">打开纯静态演示</a> &nbsp; · &nbsp;
+  <a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版</a>
 </div>
 
 ---
@@ -91,6 +94,8 @@ NetSpace 是一款 Windows 本地局域网设备发现与 3D 可视化工具。�
 21  START      打开页面先等待手动发现，也可先体验虚构演示
 22  ARCHIVE    按网络查找所有已保存设备，包括最近一次未见的档案
 23  STATIC     暂停动态效果后按需绘制，拖动与设备选择仍可使用
+24  PAGES      公开静态虚构演示，可在 GitHub Pages 子路径运行
+25  WINDOWS    下载免 Python 完整版 EXE / ZIP 与源码包
 ```
 
 - 记录新增、再次发现、本次未发现和 IP 变化；支持静音与按网络标记已读。
@@ -113,7 +118,23 @@ NetSpace 是一款 Windows 本地局域网设备发现与 3D 可视化工具。�
 
 ## Windows 使用
 
-当前仓库提供源码和打包脚本。**GitHub Releases 中尚无可下载的 Windows 安装包**；可以从源码运行，或自行构建独立可执行文件。
+### 下载完整版
+
+[下载 Windows x64 完整版（ZIP）](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip) · [单文件 EXE](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace.exe) · [源码包](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Source.zip)
+
+下载 ZIP 后解压并运行 **NetSpace.exe**。这是免安装的完整 Windows 程序包，不需要另装 Python；它会在浏览器中打开仅供本机访问的 NetSpace 页面。首次下载后，Windows 可能显示常规的未知发布者提示。每次版本发布会附带 EXE、Windows ZIP 和源码 ZIP，并先运行不开启局域网发现的启动检查。当前版本、变更说明与其他文件见 [GitHub Releases](https://github.com/lazySir/NetSpace/releases)。
+
+### 纯静态演示
+
+[在线打开静态演示](https://lazysir.github.io/NetSpace/)。页面只读取随站点发布的固定虚构示例，不连接本机 NetSpace，也不读取网卡或访问任何设备；设备、地址、位置和关系均不是真实网络信息。3D 场景和搜索所用文件直接由站点提供，无需 Python 或安装。
+
+![NetSpace 公开静态演示：虚构网络设备列表、黑绿风格 3D 拓扑和下载入口](docs/images/netspace-static-demo.png)
+
+![NetSpace 公开静态演示的 320 px 窄屏布局](docs/images/netspace-static-demo-320.png)
+
+项目站点由 GitHub Actions 从仓库构建并发布；首次需要在仓库 Settings → Pages → Build and deployment → Source 选择 GitHub Actions。静态构建只包含独立演示入口、虚构数据、共用的 Three.js 场景代码和本地 3D 资源，不包含本机服务、数据库、扫描或设备检查模块。离线本地构建命令为：python tools/build_static_demo.py --output dist/static-site。
+
+### 从源码启动本机完整版
 
 ### 动态与静止视图
 
@@ -336,6 +357,14 @@ Windows adapters / neighbor cache / native address resolution
 本仓库暂未指定项目自身的开源许可证。公开可见源码不代表自动授予复制、修改或分发许可；如需复用，请先联系作者确认。
 
 ## 迭代记录
+
+### 公开静态演示与 Windows 下载（2026-12-12）
+
+- 新增独立 GitHub Pages 演示入口：虚构设备搜索、列表/3D 联动选中、模拟关系线、视角重置、动态开关和减少动态偏好支持。所有地址均使用文档示例网段 192.0.2.0/24。
+- 演示构建只复制静态 HTML/CSS/JS、共用 3D 场景模块及本地 Three.js 资源；不带本机 API、服务端、数据库、扫描、服务检查或网络轮询模块。
+- 将 OrbitControls 导入改为相对路径，兼容 GitHub Pages 的 /NetSpace/ 仓库子路径；静态页面资源没有 CDN、外部字体、遥测或对设备的网络调用。
+- GitHub Actions 在 main 更新时构建并部署 Pages；版本标签触发 Windows x64 打包、不开启发现的可执行文件冒烟检查，以及 EXE/Windows ZIP/源码 ZIP Release 上传。
+- README 增加演示桌面与窄屏截图、在线演示入口和完整版下载按钮。构建与浏览器回归细节见[静态站点验证记录](docs/verification-static-site-2026-12-12.md)；首次公开部署结果需以 GitHub Actions 页面实际完成状态为准。
 
 ### 1.19.0 — 静止视图与重复读取优化（2026-12-12）
 

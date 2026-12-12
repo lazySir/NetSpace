@@ -2,6 +2,15 @@
 
 本轮选定性能与省电作为可独立验证的改进。界面继续采用本机网页，由 Windows 程序提供数据；桌面独立窗口将在另一次迭代评估。
 
+## 2026-12-12 静态演示和完整下载入口
+
+- 静态站复用本项目已有 Three.js 0.187.0、OrbitControls 和抽象网络场景布局；新入口只提供固定虚构设备，没有复用会启动本机 API、轮询或检查流程的 web/app.js。
+- Pages 构建把相对资源放在静态工件内，支持仓库项目站点子路径。仅发布三维演示需要的前端文件，不打包 Python 服务、本地数据库或检查模块。
+- 使用 GitHub Actions 的 Pages artifact/deploy 工作流和标签触发 Windows 打包工作流。版本包运行 --no-network 冒烟检查后，上传 EXE、Windows ZIP 与源码 ZIP；授权限定在发布作业的 contents: write。
+- 本仓库已随附 Three.js 与 OrbitControls 授权文件；静态站继续沿用这些文件，不增加 CDN、传感器、扫描器或其他运行依赖。第三方动作版本固定在工作流引用中，版本升级前应检查上游 action 发布说明及权限变化。
+
+当前仓库 Pages API 返回 404，说明还没有启用 Pages。首次部署前，需要仓库管理员在 Settings → Pages → Build and deployment → Source 选择 GitHub Actions；参见 GitHub 的[自定义工作流部署文档](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。未检测到 Pages 时，工作流会构建站点并跳过部署。Release 下载直链需等工作流实际创建对应 Release 资产后才会返回文件。
+
 ## 2026-12-12 GitHub 一手来源
 
 | 固定来源 | 核查内容 | 本轮取舍 |

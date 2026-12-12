@@ -1,0 +1,73 @@
+// Verify the public static site with fictitious fixtures and local assets only.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require('../.tools/qa/node_modules/playwright');
+
+const root = path.resolve(process.argv[2] || 'artifacts/static-site');
+const screenshots = path.resolve('docs/images');
+const failures = [];
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const forbidden = ['/api/', 'app.js', 'api.js', 'device-check.js', 'workspace.js', 'fetch(', 'XMLHttpRequest', 'WebSocket'];
+
+async function run() {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'assets/static-demo.js'), 'utf8');
+  assert.equal(fs.existsSync(path.join(root, 'THREE-LICENSE.txt')), true, 'redistributed Three.js assets include their license');
+  for (const marker of forbidden) assert.equal((html + app).includes(marker), false, 'static demo must not include ' + marker);
+  const server = http.createServer((request, response) => {
+    let pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
+    pathname = pathname.replace(/^\/NetSpace(?=\/|$)/, '') || '/';
+    if (pathname === '/') pathname = '/index.html';
+    if (pathname.includes('/api/')) failures.push('API request ' + pathname);
+    const candidate = path.resolve(root, '.' + pathname);
+    if (!candidate.startsWith(root + path.sep) || !fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) {
+      response.writeHead(404).end(); return;
+    }
+    response.writeHead(200, { 'Content-Type': mime[path.extname(candidate)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    fs.createReadStream(candidate).pipe(response);
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath: process.env.NETSPACE_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1050 }, reducedMotion: 'reduce' });
+    const requests = [];
+    page.on('pageerror', error => failures.push(error.message));
+    page.on('request', request => requests.push(request.url()));
+    await page.goto(base + '/NetSpace/', { waitUntil: 'networkidle' });
+    assert.equal(await page.locator('#device-total').textContent(), '09');
+    assert.equal(await page.locator('#link-total').textContent(), '08');
+    assert.equal(await page.locator('#device-list li').count(), 9);
+    assert.equal(await page.locator('#scene-canvas canvas').count(), 1, '3D scene renders from local modules');
+    assert.equal(await page.locator('#scene-error').isVisible(), false);
+    await page.locator('#device-list button').nth(2).click();
+    assert.equal(await page.locator('#device-list button').nth(2).getAttribute('aria-pressed'), 'true');
+    await page.locator('#search').fill('192.0.2.44');
+    assert.equal(await page.locator('#device-list li').count(), 1);
+    assert.equal(await page.locator('#device-list button').getAttribute('aria-pressed'), 'false');
+    await page.locator('#search').fill('does-not-exist');
+    assert.equal(await page.locator('#empty-state').isVisible(), true);
+    await page.locator('#search').fill('');
+    assert.equal(await page.locator('#motion-toggle').getAttribute('aria-pressed'), 'false', 'reduced-motion preference starts with animation paused');
+    await page.locator('#motion-toggle').click();
+    assert.equal(await page.locator('#motion-toggle').getAttribute('aria-pressed'), 'true');
+    await page.locator('#motion-toggle').click();
+    assert.equal(await page.locator('#motion-toggle').getAttribute('aria-pressed'), 'false');
+    await page.locator('#reset-view').click();
+    await page.screenshot({ path: path.join(screenshots, 'netspace-static-demo.png'), fullPage: true });
+    await page.setViewportSize({ width: 320, height: 900 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '320px has no horizontal overflow');
+    await page.screenshot({ path: path.join(screenshots, 'netspace-static-demo-320.png'), fullPage: true });
+    assert.equal(requests.every(url => url.startsWith(base + '/')), true, 'all loaded resources stay same-origin');
+    assert.deepEqual(failures, []);
+    console.log(JSON.stringify({ result: 'PASS', checks: ['synthetic devices and links', 'three-dimensional scene', 'search and selection', 'motion and reset controls', '320px layout', 'no API or external requests'], loadedResources: requests.map(url => new URL(url).pathname) }));
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

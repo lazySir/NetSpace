@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OrbitControls } from '/vendor/OrbitControls.js';
+import { OrbitControls } from './vendor/OrbitControls.js';
 
 const COLORS = { gateway: 0x63ff9e, self: 0xd9ff80, device: 0x47c977 };
 const TAU = Math.PI * 2;

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050907">
+  <meta name="description" content="NetSpace 纯静态虚构网络演示：不连接或读取你的网络。">
+  <title>NETSPACE // 静态网络演示</title>
+  <link rel="stylesheet" href="./assets/static-demo.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+  <script type="module" src="./assets/static-demo.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="brand-mark">N</span><span>NETSPACE <i>//</i> 局域网视界</span></a>
+      <nav aria-label="项目链接"><a class="nav-link" href="https://github.com/lazySir/NetSpace">GitHub 项目</a><a class="download" href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版 <span>↓</span></a></nav>
+    </header>
+    <section class="intro">
+      <div><p class="eyebrow"><span></span> PUBLIC DEMO // READ-ONLY SIMULATION</p><h1>把网络关系，<em>放进空间。</em></h1><p class="lede">拖动旋转场景，搜索并选择节点。所有设备与连接均为虚构示例。</p></div>
+      <aside class="safety"><strong><span>●</span> 纯静态演示</strong><p>不读取当前网络，不扫描、不连接任何设备。位置为模拟布局，连线仅作关系示意。</p></aside>
+    </section>
+    <section class="metrics" aria-label="演示数据概览">
+      <article><span>示例设备</span><strong id="device-total">—</strong></article>
+      <article><span>示意连接</span><strong id="link-total">—</strong></article>
+      <article><span>虚构网段</span><strong class="mono">192.0.2.0/24</strong></article>
+      <article><span>数据来源</span><strong class="source">LOCAL FIXTURE</strong></article>
+    </section>
+    <section class="workspace">
+      <aside class="devices" aria-labelledby="device-heading">
+        <div class="panel-heading"><div><p class="eyebrow">NODE INDEX / 01</p><h2 id="device-heading">演示节点 <span id="visible-count"></span></h2></div><span class="live-dot">SIM</span></div>
+        <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜索名称或示例地址" autocomplete="off"></label>
+        <ul id="device-list" aria-label="虚构设备列表"></ul>
+        <p id="empty-state" class="empty" hidden>没有匹配的示例节点。</p>
+        <p class="privacy">数据仅存在于本页内存。刷新即可恢复初始演示。</p>
+      </aside>
+      <section class="scene-panel" aria-label="三维网络关系示意图">
+        <div class="scene-heading"><div><p class="eyebrow">LINK ANALYSIS // SIMULATED 3D</p><h2>网络空间 <span>3D</span></h2></div><button id="motion-toggle" type="button" aria-pressed="true">暂停动态</button></div>
+        <div id="scene-view" class="scene-view"><div id="scene-canvas"></div><div id="scene-labels"></div><div id="scene-error" class="scene-error" hidden>此浏览器未能启动 WebGL。你仍可使用左侧虚构设备列表。</div><div class="coordinates">NS / 01 <span>SIMULATED SPACE</span></div></div>
+        <div class="scene-footer"><span><i class="key-dot gateway"></i>网关</span><span><i class="key-dot self"></i>本机示例</span><span><i class="key-dot device"></i>其他示例设备</span><span class="controls-help">拖动旋转 · 滚轮缩放 · 选中节点</span><button id="reset-view" type="button">重置视角</button></div>
+      </section>
+    </section>
+    <footer><span>NETSPACE / STATIC PREVIEW</span><span>虚构地址属于文档示例网段 · 不能用于定位真实设备</span></footer>
+  </main>
+</body>
+</html>

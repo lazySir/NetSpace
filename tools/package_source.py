@@ -13,7 +13,7 @@ def main():
     destination.parent.mkdir(exist_ok=True)
     sources = [path for path in root.iterdir() if path.is_file()
                and path.suffix in ('.py', '.md', '.bat', '.ps1', '.spec')]
-    for directory in ('web', 'assets', 'tests', 'tools', 'docs'):
+    for directory in ('.github', 'static_demo', 'web', 'assets', 'tests', 'tools', 'docs'):
         sources.extend(path for path in (root / directory).rglob('*')
                        if path.is_file() and '__pycache__' not in path.parts
                        and path.suffix not in ('.pyc', '.db', '.log'))
