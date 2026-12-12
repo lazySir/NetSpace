@@ -128,6 +128,8 @@ async function run() {
         stateReads++;
         if (scanAwaitingPoll) { await scanCompletion; scanAwaitingPoll = false; json = { status: 'complete', progress: { phase: 'complete', completed: 2, total: 2, message: '发现完成' }, result: live, error: null, monitor, dataRevision }; }
         else json = { status: 'complete', result: live, error: null, monitor, dataRevision };
+        // Exercise the legacy settings fallback only while its stale-read fixture is armed.
+        if (holdNextMonitor) { json = { ...json }; delete json.monitor; }
         if (holdNextState) {
           holdNextState = false;
           json = { ...json, result: { ...live, devices: live.devices.map(device => device.deviceKey === 'gateway' ? { ...device, profile: blank() } : device) } };

@@ -3,7 +3,7 @@
 </div>
 
 <div align="center">
-  <code>NETSPACE v1.18.0</code> &nbsp; <code>WINDOWS 10 / 11</code> &nbsp; <code>LOCAL-FIRST</code>
+  <code>NETSPACE v1.19.0</code> &nbsp; <code>WINDOWS 10 / 11</code> &nbsp; <code>LOCAL-FIRST</code>
   <br>
   <strong>扫描你的局域网，观察设备拓扑。</strong>
 </div>
@@ -11,6 +11,8 @@
 ---
 
 NetSpace 是一款 Windows 本地局域网设备发现与 3D 可视化工具。它读取电脑当前连接的 Wi-Fi 或以太网网络，在本机页面上展示可解析的邻居设备、设备档案、扫描历史与推测出的同网段关系。
+
+界面采用网页技术：双击 Windows 程序后，在浏览器中打开本机页面，设备发现与数据保存由本机程序完成。当前没有独立桌面窗口，也不需要云端账号。
 
 ```text
 [ READY ] adapter: Wi-Fi / Ethernet
@@ -88,6 +90,7 @@ NetSpace 是一款 Windows 本地局域网设备发现与 3D 可视化工具。�
 20  CLEANUP    查看数量并永久清理某一个网络的本地数据库记录
 21  START      打开页面先等待手动发现，也可先体验虚构演示
 22  ARCHIVE    按网络查找所有已保存设备，包括最近一次未见的档案
+23  STATIC     暂停动态效果后按需绘制，拖动与设备选择仍可使用
 ```
 
 - 记录新增、再次发现、本次未发现和 IP 变化；支持静音与按网络标记已读。
@@ -111,6 +114,18 @@ NetSpace 是一款 Windows 本地局域网设备发现与 3D 可视化工具。�
 ## Windows 使用
 
 当前仓库提供源码和打包脚本。**GitHub Releases 中尚无可下载的 Windows 安装包**；可以从源码运行，或自行构建独立可执行文件。
+
+### 动态与静止视图
+
+网络空间右下角显示“动态视图”或“静止省电”。点击旁边的旋转图标，可一起暂停自动旋转和节点装饰动画；拖动后的惯性停止后，三维空间等待变化才重新绘制。拖动、缩放、选择设备、筛选和重置视角仍然可用。
+
+系统开启“减少动态效果”时默认静止，也可手动开启动态。页面隐藏时暂停三维绘制，回到页面后刷新画面。“静止省电”描述的是本程序的绘制行为，不代表整台电脑固定的耗电降幅。
+
+下图为虚构演示设备；切换视图状态不会发起设备发现或检查。
+
+![NetSpace 1.19.0 静止省电视图：暂停节点动画，仍可拖动和选择虚构设备](docs/images/netspace-static-view.png)
+
+![NetSpace 320 px 静止视图：动态开关与状态文字](docs/images/netspace-static-view-320.png)
 
 ### 直接运行源码
 
@@ -298,8 +313,9 @@ Windows adapters / neighbor cache / native address resolution
 
 ## 路线图
 
+- **已交付 1.19.0**：动态/静止视图提示、三维按需绘制、同路径并发读取合并、复用状态中的定时设置。见 [本轮择用与后续方向](docs/feature-directions-2026-12-12.md)。
 - **已交付 1.18.0**：独立的已保存设备档案库，保留最近一次未见设备的可见性。
-- **优先继续**：单设备活动时间线、拓扑图片导出、备份文件检查与恢复预览、大档案服务端分页。范围、边界和 GitHub 一手来源见 [后续功能方向](docs/feature-directions-2026-11-20.md)。这些候选方向尚未实现。
+- **优先继续**：独立 Windows 窗口、单设备活动时间线、大档案服务端分页、备份文件检查与恢复预览、拓扑图片导出。这些候选方向尚未实现；早期需求范围见 [档案库调研](docs/feature-directions-2026-11-20.md)。
 - 更好的 MAC 随机化和设备身份合并处理。
 - 可插拔发现适配器、拓扑过滤与时间轴。
 - 远程只读查看（如实现，将默认关闭并加入显式访问控制）。
@@ -310,6 +326,7 @@ Windows adapters / neighbor cache / native address resolution
 
 ### 本轮 GitHub 调研与择用
 
+- **1.19.0 调研**：参考 [Three.js 官方按需绘制教程的固定快照](https://github.com/mrdoob/three.js/blob/540bf9f0ec6c373477560b5d8dff2c91fae65b63/manual/pages/rendering-on-demand.html)，继续复用已有 Three.js 与 OrbitControls，不新增依赖。另核查 [pywebview](https://github.com/r0x0r/pywebview/tree/16140684db5131b94572440d2bdec5f6b859751d) 的 Windows 运行时要求，留待独立窗口迭代；它尚未集成。见 [具体取舍](docs/feature-directions-2026-12-12.md)。
 - **1.18.0 调研**：[WatchYourLAN](https://github.com/aceberg/WatchYourLAN/tree/ca9f644bccba41cdb3db952b828137fa53c2f640)（MIT）的主机历史和 [NetAlertX](https://github.com/netalertx/NetAlertX/tree/85dec4ae6837d177c5fee203efb940ae6eb58255)（GPL-3.0）的设备资产视图用于比较后续功能方向，未复制它们的代码。档案库实际复用已随程序提供的 Fuse.js 7.5.0 建立本地搜索索引，无新增第三方依赖；具体取舍见[调研记录](docs/feature-directions-2026-11-20.md)。
 - **已复用**：[Three.js](https://github.com/mrdoob/three.js) 的本地 3D 渲染与 OrbitControls（MIT）；[Fuse.js v7.5.0](https://github.com/krisk/Fuse/tree/v7.5.0) 的离线名称模糊搜索（Apache-2.0，提交 `45bac9fe2e71fe8c680c861a35a8b226c4ae6d5a`）。相关上游代码和许可证已随仓库提供。
 - **本轮实现选择**：使用 [CPython 标准库 socket](https://docs.python.org/3.8/library/socket.html#socket.create_connection) 完成有限的 TCP connect 检查，无新增第三方扫描器、命令行工具或驱动依赖。CPython 的 PSF 及相关运行时许可随打包程序提供；这里使用标准库 API，没有复制其他扫描器源码。
@@ -319,6 +336,15 @@ Windows adapters / neighbor cache / native address resolution
 本仓库暂未指定项目自身的开源许可证。公开可见源码不代表自动授予复制、修改或分发许可；如需复用，请先联系作者确认。
 
 ## 迭代记录
+
+### 1.19.0 — 静止视图与重复读取优化（2026-12-12）
+
+- 网络空间增加“动态视图/静止省电”文字，动态按钮同时控制自动旋转和节点装饰。暂停后的惯性收敛后停止持续三维绘制；数据、选择、筛选、尺寸与相机变化触发刷新。
+- 场景只保留一个待绘制帧；标签优先顺序在数据和选中设备变化时更新。页面隐藏与销毁时取消待执行帧，返回页面会重新绘制。
+- 同一页面中同时发出的同路径默认 GET 共享读取，完成和失败后释放；不缓存已完成结果，写请求不合并。工作区复用状态响应内的定时设置，缺失字段时回退到原有接口。
+- 设置保存开始与结束时均使旧读取失效，防止迟到响应撤销刚保存的静音设置。设备档案、本地清理目录与工作区网络记录独立读取，避免新窗口或清理后的新一轮操作接纳旧请求数据。
+- 保留每轮跨窗口刷新、档案更新和数据清理版本保护。没有按扫描 ID 缓存档案；备注、设备认识状态和事件已读仍能更新。
+- 更新新手说明、虚构截图、GitHub 择用与下一轮方向。验证结果与具体测量边界见 [1.19.0 验证记录](docs/verification-1.19.0-2026-12-12.md)。
 
 ### 1.18.0 — 已保存设备档案库（2026-11-21）
 

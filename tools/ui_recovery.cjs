@@ -1,10 +1,13 @@
 // Optional browser recovery checks. Run against the local source server on port 8765.
 // Uses isolated API fixtures; no LAN scans or external requests are made.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('../.tools/qa/node_modules/playwright');
 const base = process.env.NETSPACE_URL || 'http://127.0.0.1:8765';
 const executablePath = process.env.NETSPACE_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const images = process.env.NETSPACE_DOC_IMAGES ? path.resolve(process.env.NETSPACE_DOC_IMAGES) : path.resolve(__dirname, '../docs/images');
+fs.mkdirSync(images, { recursive: true });
 
 const adapterA = { id: 'A', alias: 'Adapter A', ip: '192.168.1.20', gateway: '192.168.1.1', prefixLength: 24, cidr: '192.168.1.0/24', scanCidr: '192.168.1.0/24', scopeLimited: false };
 const adapterB = { id: 'B', alias: 'Adapter B', ip: '192.168.2.20', gateway: '192.168.2.1', prefixLength: 24, cidr: '192.168.2.0/24', scanCidr: '192.168.2.0/24', scopeLimited: false };
@@ -70,13 +73,13 @@ async function startupNoImplicitDiscovery(context) {
     assert.deepEqual(scanBodies, [], 'reloading an idle app must not discover network devices');
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.evaluate(() => document.activeElement.blur());
-    await page.screenshot({ path: path.resolve(__dirname, '../docs/images/netspace-manual-start.png'), fullPage: true });
+    await page.screenshot({ path: path.join(images, 'netspace-manual-start.png'), fullPage: true });
     await page.setViewportSize({ width: 320, height: 800 });
     const intervalBox = await page.locator('#monitor-interval').boundingBox();
     assert.ok(intervalBox && intervalBox.width >= 86, 'monitor interval text must retain readable width at 320px');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'manual-start instructions fit a 320px screen');
     assert.equal(await page.locator('#scene-demo-button').isVisible(), true, 'startup demo shortcut remains available at 320px');
-    await page.screenshot({ path: path.resolve(__dirname, '../docs/images/netspace-manual-start-320.png'), fullPage: true });
+    await page.screenshot({ path: path.join(images, 'netspace-manual-start-320.png'), fullPage: true });
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.locator('#scene-demo-button').click();
     await page.locator('#demo-banner').waitFor({ state: 'visible' });

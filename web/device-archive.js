@@ -94,7 +94,8 @@ export function createDeviceArchive(options) {
     loadingRecords = Boolean(networkId); renderResults();
     if (!networkId || unavailable()) { loadingRecords = false; return; }
     try {
-      const data = await api('/api/devices?networkId=' + encodeURIComponent(networkId));
+      // Each selection/opening owns its read, including while an older view waits.
+      const data = await api('/api/devices?networkId=' + encodeURIComponent(networkId), { method: 'GET' });
       if (!currentRequest(request)) return;
       if (!Array.isArray(data.devices) || data.devices.some(device => !device || typeof device !== 'object' || typeof device.deviceKey !== 'string' || !device.deviceKey))
         throw new Error('本机设备档案格式无法识别，请刷新后重试。');
@@ -110,7 +111,7 @@ export function createDeviceArchive(options) {
     networks = []; clearRecords(); resetSearch(); error = '';
     ui['archive-network'].replaceChildren(node('option', '', '正在读取本地网络…')); renderResults();
     try {
-      const data = await api('/api/networks');
+      const data = await api('/api/networks', { method: 'GET' });
       if (!currentRequest(request)) return;
       if (!Array.isArray(data.networks) || data.networks.some(network => !network || typeof network.id !== 'string' || !network.id))
         throw new Error('本机网络记录格式无法识别，请重试。');

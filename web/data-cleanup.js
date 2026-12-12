@@ -29,7 +29,8 @@ export function createDataCleanup(options) {
   async function loadCatalogue() {
     const request = ++generation; loading = true; render();
     try {
-      const data = await api('/api/data-cleanup');
+      // Reopening and data revision changes require a new catalogue snapshot.
+      const data = await api('/api/data-cleanup', { method: 'GET' });
       if (destroyed || request !== generation) return;
       networks = Array.isArray(data.networks) ? data.networks.filter(item =>
         item && typeof item.id === 'string' && /^[0-9a-f]{32}$/.test(item.id)) : [];

@@ -127,18 +127,37 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
   const glowTexture = new THREE.CanvasTexture(glowCanvas);
 
   let records = new Map();
+  let labelOrder = [];
   let pickTargets = [];
   let selectedId = null;
   let filterIds = null;
   let destroyed = false;
-  let width = 1;
-  let height = 1;
+  let width = 0;
+  let height = 0;
   let pointerStart = null;
-  let lastTime = 0;
+  let lastTime = null;
+  let animationTime = 0;
+  let frameId = null;
+  let needsRender = true;
+  let updatingControls = false;
   const pointer = new THREE.Vector2();
   const raycaster = new THREE.Raycaster();
   const projection = new THREE.Vector3();
-  const clock = new THREE.Clock();
+
+  function requestFrame() {
+    if (destroyed || document.hidden || frameId !== null) return;
+    frameId = requestAnimationFrame(render);
+  }
+
+  function invalidate() {
+    needsRender = true;
+    requestFrame();
+  }
+
+  function onControlsChange() {
+    if (!updatingControls) invalidate();
+  }
+  controls.addEventListener('change', onControlsChange);
 
   function disposeGroup(group) {
     const geometries = new Set();
@@ -232,6 +251,7 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
   }
 
   function setDevices(devices = [], links = []) {
+    if (destroyed) return;
     disposeGroup(nodeGroup);
     disposeGroup(linkGroup);
     labels.replaceChildren();
@@ -277,12 +297,14 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
       line.userData.target = String(link.target);
       linkGroup.add(line);
     }
-    setSelected(selectedId);
+    applySelection();
+    updateLabelOrder();
     applyFilter();
     frameScene();
   }
 
   function frameScene() {
+    if (destroyed) return;
     if (!records.size) {
       camera.position.copy(home);
       controls.target.set(0, 0.8, 0);
@@ -302,10 +324,19 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
       camera.updateProjectionMatrix();
     }
     controls.update();
+    invalidate();
   }
 
-  function setSelected(id) {
-    selectedId = id == null ? null : String(id);
+  function updateLabelOrder() {
+    const rank = { gateway: 0, self: 1, device: 2 };
+    labelOrder = [...records.entries()].sort(([a, ar], [b, br]) => {
+      if (a === selectedId) return -1;
+      if (b === selectedId) return 1;
+      return (rank[ar.device.kind] ?? 2) - (rank[br.device.kind] ?? 2);
+    });
+  }
+
+  function applySelection() {
     for (const [key, record] of records) {
       const selected = key === selectedId;
       record.selection.visible = selected;
@@ -313,6 +344,15 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
       record.label.setAttribute('aria-pressed', String(selected));
       record.glow.material.opacity = selected ? 0.9 : record.device.kind === 'gateway' ? 0.8 : 0.48;
     }
+  }
+
+  function setSelected(id) {
+    const nextId = id == null ? null : String(id);
+    if (destroyed || nextId === selectedId) return;
+    selectedId = nextId;
+    applySelection();
+    updateLabelOrder();
+    invalidate();
   }
 
   function applyFilter() {
@@ -326,8 +366,12 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
   }
 
   function setFilter(ids) {
-    filterIds = ids == null ? null : new Set([...ids].map(String));
+    if (destroyed) return;
+    const nextIds = ids == null ? null : new Set([...ids].map(String));
+    if (nextIds === filterIds || (nextIds && filterIds && nextIds.size === filterIds.size && [...nextIds].every(id => filterIds.has(id)))) return;
+    filterIds = nextIds;
     applyFilter();
+    invalidate();
   }
 
   function hitTest(event) {
@@ -351,8 +395,11 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
 
   function resize() {
     if (destroyed) return;
-    width = Math.max(container.clientWidth, 1);
-    height = Math.max(container.clientHeight, 1);
+    const nextWidth = Math.max(container.clientWidth, 1);
+    const nextHeight = Math.max(container.clientHeight, 1);
+    if (width === nextWidth && height === nextHeight) return;
+    width = nextWidth;
+    height = nextHeight;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
@@ -363,26 +410,26 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
   resize();
 
   function render(time) {
-    if (destroyed || document.hidden || time - lastTime < 1000 / 45) return;
-    const delta = Math.min((time - lastTime) / 1000, 0.1);
+    frameId = null;
+    if (destroyed || document.hidden) return;
+    if (lastTime !== null && time - lastTime < 1000 / 45) { requestFrame(); return; }
+    const delta = lastTime === null ? 1 / 45 : Math.min((time - lastTime) / 1000, 0.1);
     lastTime = time;
-    const elapsed = clock.getElapsedTime();
-    controls.update(delta);
-    if (!reducedMotion.matches) {
+    updatingControls = true;
+    let controlsChanged;
+    try { controlsChanged = controls.update(delta); } finally { updatingControls = false; }
+    if (controls.autoRotate) {
+      animationTime += delta;
       records.forEach(record => {
-        record.core.rotation.y = elapsed * 0.08 + record.phase;
-        if (record.device.kind === 'gateway') record.band.rotation.y = elapsed * 0.04;
+        record.core.rotation.y = animationTime * 0.08 + record.phase;
+        if (record.device.kind === 'gateway') record.band.rotation.y = animationTime * 0.04;
       });
     }
+    if (!needsRender && !controlsChanged && !controls.autoRotate) return;
+    needsRender = false;
     renderer.render(scene, camera);
     const used = [];
-    const sorted = [...records.entries()].sort(([a, ar], [b, br]) => {
-      if (a === selectedId) return -1;
-      if (b === selectedId) return 1;
-      const rank = { gateway: 0, self: 1, device: 2 };
-      return (rank[ar.device.kind] ?? 2) - (rank[br.device.kind] ?? 2);
-    });
-    for (const [id, record] of sorted) {
+    for (const [id, record] of labelOrder) {
       if (!record.group.visible) { record.label.hidden = true; continue; }
       projection.copy(record.group.position);
       projection.y += record.radius + 0.3;
@@ -398,22 +445,39 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
       record.label.style.zIndex = id === selectedId ? '3' : record.device.kind === 'gateway' ? '2' : '1';
       used.push({ x, y });
     }
+    if (controls.autoRotate || controlsChanged) requestFrame();
   }
-  renderer.setAnimationLoop(render);
 
-  function onMotionChange() { if (reducedMotion.matches) controls.autoRotate = false; }
+  function setAutoRotate(value) {
+    const nextValue = Boolean(value);
+    if (destroyed || controls.autoRotate === nextValue) return;
+    controls.autoRotate = nextValue;
+    invalidate();
+  }
+  function onMotionChange() { if (reducedMotion.matches) setAutoRotate(false); }
   reducedMotion.addEventListener('change', onMotionChange);
+  function onVisibilityChange() {
+    if (frameId !== null) cancelAnimationFrame(frameId);
+    frameId = null;
+    lastTime = null;
+    if (!document.hidden) invalidate();
+  }
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  renderer.domElement.addEventListener('webglcontextrestored', invalidate);
 
   return {
-    setDevices, setSelected, setFilter,
-    setAutoRotate(value) { controls.autoRotate = Boolean(value); },
+    setDevices, setSelected, setFilter, setAutoRotate,
     reset: frameScene,
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      renderer.setAnimationLoop(null);
+      if (frameId !== null) cancelAnimationFrame(frameId);
+      frameId = null;
       observer.disconnect();
       reducedMotion.removeEventListener('change', onMotionChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      renderer.domElement.removeEventListener('webglcontextrestored', invalidate);
+      controls.removeEventListener('change', onControlsChange);
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
@@ -426,6 +490,7 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
       renderer.domElement.remove();
       labels.replaceChildren();
       records.clear();
+      labelOrder = [];
       pickTargets = [];
     }
   };

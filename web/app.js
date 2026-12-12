@@ -4,6 +4,8 @@ import { createDeviceCheck } from '/device-check.js';
 import { createWebHeaderCheck } from '/web-header-check.js';
 import { createDataCleanup } from '/data-cleanup.js';
 import { createDeviceArchive } from '/device-archive.js';
+import { createApi } from '/api.js';
+const api = createApi();
 const $ = (id) => document.getElementById(id);
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map((element) => [element.id, element]));
 const kindNames = { self: '本机', gateway: '默认网关', device: '网络设备' };
@@ -142,21 +144,6 @@ function applyState(state) {
   render();
   if (state.status === 'scanning') schedulePoll(900); else clearTimeout(pollTimer);
   return true;
-}
-async function api(path, options = {}) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 18000);
-  try {
-    const response = await fetch(path, { ...options, signal: controller.signal, cache: 'no-store', headers: { 'Content-Type': 'application/json', ...options.headers } });
-    let data;
-    try { data = await response.json(); } catch { throw new Error('本机服务没有返回有效数据，请重新连接。'); }
-    if (!response.ok) { const error = new Error(data.error || '请求未能完成（' + response.status + '）。'); error.status = response.status; throw error; }
-    return data;
-  } catch (error) {
-    if (error.name === 'AbortError') throw new Error('本机服务响应超时，请重试。');
-    if (error instanceof TypeError) throw new Error('无法连接本机服务，请确认程序仍在运行。');
-    throw error;
-  } finally { clearTimeout(timeout); }
 }
 function schedulePoll(delay) {
   clearTimeout(pollTimer);
@@ -352,7 +339,14 @@ ui['device-group-filter'].addEventListener('change', () => { groupFilter = ui['d
 ui['needs-review-filter'].addEventListener('change', () => { needsReview = ui['needs-review-filter'].checked; render(); });
 ui['retry-button'].addEventListener('click', retryDiscovery);
 ui['rotate-button'].addEventListener('click', () => { autoRotate = !autoRotate; updateRotate(); });
-function updateRotate() { scene?.setAutoRotate(autoRotate); ui['rotate-button'].setAttribute('aria-pressed', String(autoRotate)); ui['rotate-button'].setAttribute('aria-label', autoRotate ? '暂停自动旋转' : '开启自动旋转'); ui['rotate-button'].title = autoRotate ? '暂停自动旋转' : '开启自动旋转'; }
+function updateRotate() {
+  scene?.setAutoRotate(autoRotate);
+  ui['rotate-button'].setAttribute('aria-pressed', String(autoRotate));
+  const label = autoRotate ? '暂停动态效果' : '开启动态效果';
+  ui['rotate-button'].setAttribute('aria-label', label); ui['rotate-button'].title = label;
+  text('scene-motion-status', autoRotate ? '动态视图' : '静止省电');
+  ui['scene-motion-status'].title = autoRotate ? '自动旋转和节点动画已开启' : '静止时暂停三维绘制；拖动、缩放和选择仍然可用';
+}
 reducedMotion.addEventListener('change', (event) => { if (event.matches) { autoRotate = false; updateRotate(); } });
 ui['reset-button'].addEventListener('click', () => { scene?.reset(); showToast('已重置空间视角'); });
 ui['copy-ip'].addEventListener('click', async () => { const device = activeResult()?.devices.find((item) => item.id === selectedId); if (!device) return; try { await navigator.clipboard.writeText(device.ip); showToast('IP 地址已复制'); } catch { showToast('无法自动复制，请从详情中选取 IP 地址。'); } });

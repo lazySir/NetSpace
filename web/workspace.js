@@ -322,7 +322,12 @@ export function createWorkspace(options) {
     const requestedSettingsGeneration = settingsGeneration;
     if (!expected) { scans = []; events = []; records = []; unreadCount = 0; rerender(); return; }
     const query = '?networkId=' + encodeURIComponent(expected);
-    const responses = await Promise.allSettled([api('/api/history' + query + '&limit=50'), api('/api/events' + query + '&limit=50'), api('/api/devices' + query)]);
+    // A new selection or cleanup generation must own its archive snapshot.
+    const responses = await Promise.allSettled([
+      api('/api/history' + query + '&limit=50', { method: 'GET' }),
+      api('/api/events' + query + '&limit=50', { method: 'GET' }),
+      api('/api/devices' + query, { method: 'GET' }),
+    ]);
     if (destroyed || requestedDataGeneration !== dataGeneration || networkId !== expected) return;
     const [history, changes, devices] = responses;
     const errors = responses.filter(item => item.status === 'rejected');
@@ -342,16 +347,27 @@ export function createWorkspace(options) {
     let nextRefreshDelay = 3000;
     const requestedSettingsGeneration = settingsGeneration;
     try {
-      const [settings, catalogue, liveState] = await Promise.allSettled([
-        api('/api/monitor'), api('/api/networks'), api('/api/state'),
+      const [catalogue, liveState] = await Promise.allSettled([
+        api('/api/networks'), api('/api/state'),
       ]);
       if (destroyed) return;
+      if (requestedDataGeneration !== dataGeneration) { nextRefreshDelay = 0; return; }
+      // Apply live state before a legacy settings fallback can delay it behind a
+      // newer discovery or cleanup response from another reader.
+      if (liveState.status === 'fulfilled') options.applyState(liveState.value);
+      if (requestedDataGeneration !== dataGeneration) { nextRefreshDelay = 0; return; }
+      const embeddedMonitor = liveState.status === 'fulfilled' ? liveState.value.monitor : null;
+      const hasMonitor = embeddedMonitor && typeof embeddedMonitor === 'object' && !Array.isArray(embeddedMonitor)
+        && typeof embeddedMonitor.enabled === 'boolean' && typeof embeddedMonitor.notificationsEnabled === 'boolean'
+        && Number.isFinite(embeddedMonitor.intervalSeconds) && embeddedMonitor.intervalSeconds > 0;
+      const settings = hasMonitor ? { status: 'fulfilled', value: embeddedMonitor }
+        : (await Promise.allSettled([api('/api/monitor')]))[0];
+      if (destroyed) return;
+      if (requestedDataGeneration !== dataGeneration) { nextRefreshDelay = 0; return; }
       if (settings.status === 'fulfilled' && settingsGeneration === requestedSettingsGeneration) { monitor = { ...monitor, ...settings.value }; ready = true; monitorError = ''; }
       else if (settings.status === 'fulfilled') ready = true;
       else monitorError = settings.reason.message;
-      if (liveState.status === 'fulfilled') options.applyState(liveState.value);
-      else monitorError = '本机数据版本暂时无法读取：' + liveState.reason.message;
-      if (requestedDataGeneration !== dataGeneration) { nextRefreshDelay = 0; return; }
+      if (liveState.status === 'rejected') monitorError = '本机数据版本暂时无法读取：' + liveState.reason.message;
       if (catalogue.status === 'fulfilled') networks = Array.isArray(catalogue.value.networks) ? catalogue.value.networks : [];
       else archiveError = catalogue.reason.message;
       const liveId = options.getLiveResult()?.networkId;
@@ -369,7 +385,12 @@ export function createWorkspace(options) {
     const generation = ++settingsGeneration; busy = true; monitorError = ''; rerender();
     try { monitor = { ...monitor, ...await api('/api/monitor', { method: 'POST', body: JSON.stringify(changes) }) }; }
     catch (error) { monitorError = '设置未保存：' + error.message; }
-    finally { if (generation === settingsGeneration) { busy = false; rerender(); } }
+    finally {
+      if (generation === settingsGeneration) {
+        // Reads begun while this write was pending also precede its outcome.
+        settingsGeneration++; busy = false; rerender();
+      }
+    }
   }
   ui['monitor-toggle'].addEventListener('click', () => updateMonitor(monitor.enabled ? { enabled: false } : { enabled: true, interfaceId: options.getInterfaceId(), intervalSeconds: Number(ui['monitor-interval'].value) }));
   ui['monitor-interval'].addEventListener('change', () => updateMonitor({ intervalSeconds: Number(ui['monitor-interval'].value) }));
