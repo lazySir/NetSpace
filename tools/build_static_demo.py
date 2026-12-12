@@ -15,6 +15,7 @@ def build(destination):
     assets.mkdir(exist_ok=True)
     vendor.mkdir(exist_ok=True)
     shutil.copyfile(ROOT / 'static_demo' / 'index.html', destination / 'index.html')
+    shutil.copyfile(ROOT / 'assets' / 'netspace.ico', destination / 'favicon.ico')
     shutil.copyfile(ROOT / 'static_demo' / 'static-demo.css', assets / 'static-demo.css')
     shutil.copyfile(ROOT / 'static_demo' / 'static-demo.js', assets / 'static-demo.js')
     shutil.copyfile(ROOT / 'web' / 'scene.js', destination / 'scene.js')
