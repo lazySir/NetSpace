@@ -59,6 +59,12 @@ export function createDeviceArchive(options) {
       const notes = node('details', 'archive-device-notes');
       notes.append(node('summary', '', '查看已保存备注'), node('p', '', profile.notes)); item.append(notes);
     }
+    if (typeof options.onTimeline === 'function') {
+      const timeline = node('button', 'compact-button archive-timeline-open', '查看设备活动时间线');
+      timeline.type = 'button'; timeline.dataset.deviceKey = device.deviceKey;
+      timeline.addEventListener('click', () => { if (!unavailable()) options.onTimeline(ui['archive-network'].value, device); });
+      item.append(timeline);
+    }
     return item;
   }
   function controls() {

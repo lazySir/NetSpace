@@ -32,7 +32,7 @@ from web_header_check import CHECKS_BY_SCHEME, check_http_headers
 from camera_check import CAMERA_PORTS, check_camera_services
 
 
-VERSION = '1.20.0'
+VERSION = '1.21.0'
 DEVICE_CHECK_FRESH_SECONDS = 300
 RESOURCE_ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
 WEB_ROOT = RESOURCE_ROOT / 'web'
@@ -786,7 +786,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 except Exception:
                     LOGGER.exception('Cannot read local cleanup catalogue')
                     self._respond(503, {'error': '读取本地网络清理目录失败，请稍后重试'})
-        elif path in ('/api/networks', '/api/history', '/api/devices', '/api/events', '/api/monitor') or path.startswith('/api/history/'):
+        elif path in ('/api/networks', '/api/history', '/api/devices', '/api/device-timeline', '/api/events', '/api/monitor') or path.startswith('/api/history/'):
             self._get_workspace(path)
         elif path.startswith('/api/'):
             self._respond(404, {'error': '接口不存在'})
@@ -798,8 +798,12 @@ class RequestHandler(BaseHTTPRequestHandler):
             query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
             if any(len(values) != 1 for values in query.values()):
                 raise ValueError('查询参数重复')
+            if path == '/api/device-timeline' and set(query) - {'networkId', 'deviceKey', 'limit', 'before'}:
+                raise ValueError('时间线包含未知查询参数')
             network_id = query.get('networkId', [None])[0]
             limit_text = query.get('limit', ['50'])[0]
+            if path == '/api/device-timeline' and re.fullmatch(r'[0-9]{1,3}', limit_text) is None:
+                raise ValueError('记录数量必须在 1 到 200 之间')
             if not limit_text.isdecimal() or not 1 <= int(limit_text) <= 200:
                 raise ValueError('记录数量必须在 1 到 200 之间')
             limit = int(limit_text)
@@ -820,6 +824,14 @@ class RequestHandler(BaseHTTPRequestHandler):
                 if not network_id:
                     raise ValueError('请选择网络')
                 data = {'devices': store.get_devices(network_id)}
+            elif path == '/api/device-timeline':
+                before = None
+                if 'before' in query:
+                    before_text = query['before'][0]
+                    if re.fullmatch(r'[0-9]{1,19}', before_text) is None:
+                        raise ValueError('时间线游标必须是有效的正整数')
+                    before = int(before_text)
+                data = store.get_device_timeline(network_id, query.get('deviceKey', [None])[0], limit, before)
             elif path == '/api/events':
                 data = {'events': store.list_events(network_id, limit),
                         'unreadCount': store.unread_count(network_id),

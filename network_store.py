@@ -156,6 +156,7 @@ class NetworkStore:
             "ip TEXT NOT NULL, previous_ip TEXT, name TEXT NOT NULL, occurred_at TEXT NOT NULL, "
             "read INTEGER NOT NULL, notify INTEGER NOT NULL)",
             "CREATE INDEX IF NOT EXISTS events_network ON events(network_id, id DESC)",
+            "CREATE INDEX IF NOT EXISTS events_device_timeline ON events(network_id, device_key, id DESC)",
             "CREATE INDEX IF NOT EXISTS events_unread ON events(network_id, device_key) "
             "WHERE notify = 1 AND read = 0",
             "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
@@ -434,16 +435,51 @@ class NetworkStore:
                     (network_id, device_key))
             return profile
 
+    def get_device_timeline(self, network_id, device_key, limit=50, before=None):
+        """Read one saved device and its retained changes; never infer missing history."""
+        for identity in (network_id, device_key):
+            if not isinstance(identity, str) or re.fullmatch(r'[0-9a-f]{32}', identity) is None:
+                raise ValueError('请选择有效的本地网络和设备。')
+        if type(limit) is not int or not 1 <= limit <= 200:
+            raise ValueError('记录数量必须在 1 到 200 之间。')
+        if before is not None and (type(before) is not int or not 0 < before < 2 ** 63):
+            raise ValueError('时间线游标必须是有效的正整数。')
+        with self._lock:
+            row = self._connection.execute(
+                'SELECT * FROM devices WHERE network_id = ? AND device_key = ?',
+                (network_id, device_key)).fetchone()
+            if row is None:
+                raise KeyError('设备不存在或已清理。')
+            device = self._enriched_device(json.loads(row['data']), row['device_key'],
+                                           json.loads(row['profile']), row['first_seen'], row['last_seen'])
+            device['present'] = bool(row['present'])
+            cursor_clause = ' AND id < ?' if before is not None else ''
+            parameters = [network_id, device_key]
+            if before is not None:
+                parameters.append(before)
+            parameters.append(limit + 1)
+            rows = self._connection.execute(
+                'SELECT * FROM events WHERE network_id = ? AND device_key = ?' + cursor_clause +
+                ' ORDER BY id DESC LIMIT ?', parameters).fetchall()
+            events = [self._event_record(event) for event in rows[:limit]]
+            return {'networkId': network_id, 'deviceKey': device_key, 'device': device,
+                    'events': events, 'nextBefore': events[-1]['id'] if len(rows) > limit else None,
+                    'retention': {'eventsPerNetwork': EVENT_RETENTION, 'snapshotsPerNetwork': SNAPSHOT_RETENTION}}
+
+    @staticmethod
+    def _event_record(row):
+        return {'id': row['id'], 'networkId': row['network_id'], 'scanId': row['scan_id'],
+                'deviceKey': row['device_key'], 'kind': row['kind'], 'ip': row['ip'],
+                'previousIp': row['previous_ip'], 'name': row['name'], 'occurredAt': row['occurred_at'],
+                'read': bool(row['read']), 'notify': bool(row['notify'])}
+
     def list_events(self, network_id=None, limit=50):
         _validate_limit(limit)
         with self._lock:
             rows = self._connection.execute(
                 'SELECT * FROM events WHERE (? IS NULL OR network_id = ?) ORDER BY id DESC LIMIT ?',
                 (network_id, network_id, limit)).fetchall()
-            return [{'id': row['id'], 'networkId': row['network_id'], 'scanId': row['scan_id'],
-                     'deviceKey': row['device_key'], 'kind': row['kind'], 'ip': row['ip'],
-                     'previousIp': row['previous_ip'], 'name': row['name'], 'occurredAt': row['occurred_at'],
-                     'read': bool(row['read']), 'notify': bool(row['notify'])} for row in rows]
+            return [self._event_record(row) for row in rows]
 
     def unread_count(self, network_id=None):
         with self._lock:

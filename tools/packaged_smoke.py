@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 import urllib.request
+from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 
@@ -30,8 +31,8 @@ def main():
 
     def request(path, data=None, timeout=30):
         if args.no_network and path.startswith('/api/'):
-            assert path in {'/api/health', '/api/state', '/api/history', '/api/device-check',
-                            '/api/web-header-check', '/api/camera-check', '/api/shutdown'}
+            assert urlsplit(path).path in {'/api/health', '/api/state', '/api/history', '/api/device-check',
+                            '/api/web-header-check', '/api/camera-check', '/api/device-timeline', '/api/shutdown'}
             assert data is None or path == '/api/shutdown', 'No network tasks may start in no-network mode'
         payload = None if data is None else json.dumps(data).encode('utf-8')
         req = urllib.request.Request(base + path, data=payload,
@@ -78,7 +79,7 @@ def main():
                 raise RuntimeError('Packaged application exited before startup')
             try:
                 health = request('/api/health', timeout=1)
-                assert health == {'app': 'NetSpace', 'version': '1.20.0'}
+                assert health == {'app': 'NetSpace', 'version': '1.21.0'}
                 break
             except Exception:
                 if time.monotonic() > deadline:
@@ -99,7 +100,7 @@ def main():
     try:
         wait_start()
         checks.append('bundled runtime without Python on PATH')
-        for resource in ('/', '/app.js', '/api.js', '/device-check.js', '/device-check-report.js', '/web-header-check.js', '/camera-check.js', '/data-cleanup.js', '/device-archive.js', '/archive-search.js', '/workspace.js', '/csv.js', '/identity.js', '/scene.js', '/style.css',
+        for resource in ('/', '/app.js', '/api.js', '/device-check.js', '/device-check-report.js', '/web-header-check.js', '/camera-check.js', '/device-timeline.js', '/data-cleanup.js', '/device-archive.js', '/archive-search.js', '/workspace.js', '/csv.js', '/identity.js', '/scene.js', '/style.css',
                          '/vendor/three.module.js', '/vendor/three.core.js', '/vendor/OrbitControls.js', '/vendor/fuse.min.js'):
             bundled = request(resource)
             assert len(bundled) > 100, resource
@@ -125,6 +126,46 @@ def main():
             assert state['cameraCheck']['status'] == 'idle'
             assert request('/api/camera-check')['status'] == 'idle'
             checks.append('discovery, monitor and device check remain idle')
+            # Seed fictional persisted facts directly; never invoke discovery or a probe.
+            network_id, device_key = 'a' * 32, 'b' * 32
+            stamp = '2026-12-12T01:00:00Z'
+            fixture = {'id': '192.0.2.30', 'ip': '192.0.2.30', 'mac': '02:00:00:00:00:30',
+                       'hostname': 'Fictional packaged timeline', 'kind': 'device', 'status': 'resolved'}
+            profile = {'alias': 'Packaged timeline fixture', 'notes': '', 'group': '',
+                       'known': False, 'ignored': False}
+            connection = sqlite3.connect(str(Path(data_folder.name) / 'netspace.db'))
+            try:
+                connection.execute(
+                    'INSERT INTO networks(id,cidr,adapter_key,label,last_seen) VALUES (?,?,?,?,?)',
+                    (network_id, '192.0.2.0/24', 'fictional', 'Fictional network', stamp))
+                connection.execute(
+                    'INSERT INTO devices(network_id,device_key,mac,ip,data,profile,first_seen,last_seen,present) '
+                    'VALUES (?,?,?,?,?,?,?,?,?)',
+                    (network_id, device_key, fixture['mac'], fixture['ip'], json.dumps(fixture),
+                     json.dumps(profile), stamp, stamp, 0))
+                for kind in ('new', 'not_seen'):
+                    connection.execute(
+                        'INSERT INTO events(network_id,scan_id,device_key,kind,ip,name,occurred_at,read,notify) '
+                        'VALUES (?,?,?,?,?,?,?,?,?)',
+                        (network_id, 1, device_key, kind, fixture['ip'], fixture['hostname'], stamp, 0, 1))
+                connection.commit()
+            finally:
+                connection.close()
+            timeline_path = '/api/device-timeline?networkId=' + network_id + '&deviceKey=' + device_key + '&limit=1'
+            timeline = request(timeline_path)
+            assert timeline['device']['profile'] == profile and timeline['device']['present'] is False
+            assert [event['kind'] for event in timeline['events']] == ['not_seen']
+            assert timeline['retention'] == {'eventsPerNetwork': 2000, 'snapshotsPerNetwork': 500}
+            assert timeline['nextBefore'] == timeline['events'][0]['id']
+            older = request(timeline_path + '&before=' + str(timeline['nextBefore']))
+            assert [event['kind'] for event in older['events']] == ['new'] and older['nextBefore'] is None
+            connection = sqlite3.connect(str(Path(data_folder.name) / 'netspace.db'))
+            try:
+                assert connection.execute('SELECT SUM(read) FROM events').fetchone()[0] == 0
+            finally:
+                connection.close()
+            assert request('/api/state')['status'] == 'idle'
+            checks.append('packaged timeline reads fictional saved facts with stable pagination and no acknowledgement')
             request('/api/shutdown', {})
             assert process.wait(timeout=15) == 0
             checks.append('clean application shutdown')

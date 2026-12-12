@@ -5,6 +5,7 @@ import { createWebHeaderCheck } from '/web-header-check.js';
 import { createCameraCheck } from '/camera-check.js';
 import { createDataCleanup } from '/data-cleanup.js';
 import { createDeviceArchive } from '/device-archive.js';
+import { createDeviceTimeline } from '/device-timeline.js';
 import { createApi } from '/api.js';
 const api = createApi();
 const $ = (id) => document.getElementById(id);
@@ -43,6 +44,7 @@ let webHeaderCheck = null;
 let cameraCheck = null;
 let dataCleanup = null;
 let deviceArchive = null;
+let deviceTimeline = null;
 let backupInProgress = false;
 
 function makeDemoResult() {
@@ -245,6 +247,7 @@ function selectDevice(id) {
   const result = activeResult();
   if (result) renderDetails(result.devices.find((device) => device.id === id), result);
   workspace?.render(result, result?.devices.find((device) => device.id === id));
+  deviceTimeline?.sync();
   deviceCheck?.sync();
   cameraCheck?.sync();
   for (const row of ui['device-list'].querySelectorAll('button')) row.setAttribute('aria-pressed', String(row.dataset.deviceId === id));
@@ -321,6 +324,7 @@ function render() {
   webHeaderCheck?.sync();
   cameraCheck?.sync();
   dataCleanup?.observe(realState);
+  deviceTimeline?.observe(realState);
   deviceArchive?.observe(realState);
   if (deviceCheck?.busy || webHeaderCheck?.busy || cameraCheck?.busy) ui['monitor-toggle'].disabled = true;
 }
@@ -455,6 +459,15 @@ dataCleanup = createDataCleanup({
 deviceArchive = createDeviceArchive({
   ui, api, isBooting: () => booting, isStopped: () => stopped, isDemo: () => demo,
   getNetworkId: () => activeResult()?.networkId || '',
+  onTimeline: (networkId, device) => deviceTimeline?.openRecord(networkId, device),
+});
+deviceTimeline = createDeviceTimeline({
+  ui, api,
+  readContext: () => {
+    const result = activeResult();
+    return { result, device: result?.devices.find(device => device.id === selectedId), demo,
+      historical: Boolean(workspace?.replayResult), stopped, booting, dataRevision: realState.dataRevision };
+  },
 });
 deviceCheck = createDeviceCheck({
   ui, api, rerender: render,
@@ -480,7 +493,7 @@ cameraCheck = createCameraCheck({
       current: Boolean(result?.networkId && realState.result?.networkId === result.networkId && realState.result?.scanId === result.scanId && realState.result?.scannedAt === result.scannedAt) };
   },
 });
-window.addEventListener('pagehide', () => { clearTimeout(pollTimer); deviceArchive?.destroy(); deviceCheck?.destroy(); webHeaderCheck?.destroy(); cameraCheck?.destroy(); dataCleanup?.destroy(); workspace?.destroy(); scene?.destroy(); });
+window.addEventListener('pagehide', () => { clearTimeout(pollTimer); deviceTimeline?.destroy(); deviceArchive?.destroy(); deviceCheck?.destroy(); webHeaderCheck?.destroy(); cameraCheck?.destroy(); dataCleanup?.destroy(); workspace?.destroy(); scene?.destroy(); });
 updateRotate();
 initializeScene();
 initialize().then(() => workspace.initialize());
