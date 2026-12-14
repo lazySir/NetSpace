@@ -1,3 +1,4 @@
+import { createActivity } from '/activity.js';
 import { createWorkspace } from '/workspace.js';
 import { buildDeviceCsv } from '/csv.js';
 import { createDeviceCheck } from '/device-check.js';
@@ -39,6 +40,7 @@ let lastRealSelection = null;
 let demoResult = null;
 let joinedScan = false;
 let workspace = null;
+let activity = null;
 let deviceCheck = null;
 let webHeaderCheck = null;
 let cameraCheck = null;
@@ -331,6 +333,7 @@ function render() {
   dataCleanup?.observe(realState);
   deviceTimeline?.observe(realState);
   deviceArchive?.observe(realState);
+  activity?.sync();
   if (deviceCheck?.busy || webHeaderCheck?.busy || cameraCheck?.busy) ui['monitor-toggle'].disabled = true;
 }
 
@@ -440,6 +443,10 @@ workspace = createWorkspace({
   leaveReplay: () => { selectedId = null; resetDeviceFilters(); render(); },
   patchProfile: (networkId, deviceKey, profile) => { for (const result of realResults.values()) if (result.networkId === networkId) for (const device of result.devices) if (device.deviceKey === deviceKey) device.profile = { ...profile }; },
 });
+activity = createActivity({ui, api, workspace, context: () => ({
+  disabled: stopped || demo || booting, revision: realState.dataRevision,
+  network: workspace.selectedNetwork, label: ui['network-filter'].selectedOptions[0]?.textContent,
+})});
 dataCleanup = createDataCleanup({
   ui, api, showToast, isStopped: () => stopped, isBooting: () => booting,
   isChecking: () => Boolean(deviceCheck?.busy || webHeaderCheck?.busy || cameraCheck?.busy),

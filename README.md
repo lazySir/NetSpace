@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/images/netspace-banner.svg" alt="NetSpace 局域网视界" width="100%">
-  <p><b>Windows 10 / 11 · x64 · v1.23.0</b></p>
+  <p><b>Windows 10 / 11 · x64 · v1.24.0</b></p>
   <p><a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版</a>　·　<a href="https://github.com/lazySir/NetSpace/releases">所有版本</a>　·　<a href="docs/guide.md">图文手册</a></p>
 </div>
 
@@ -30,6 +30,12 @@
 ![Windows 托盘菜单，包含打开窗口、在浏览器中打开及退出并停止服务](docs/images/netspace-tray.png)
 
 独立窗口使用系统 WebView2 运行时。组件不可用时自动改用浏览器，也可运行 `NetSpace.exe --browser`。在浏览器模式下关闭标签页会保留本机服务，请用页面底部 **停止服务** 退出。使用 `--no-browser` 可只启动服务。
+
+## 看过去一周或一个月的变化
+
+从 **历史** 选定网络，点击 **变化看板**。柱高是当天最后一次记录到的设备数，日历数字是当天所有保留快照的变化总数。点击日期回看当时的拓扑，点 **返回当前网络** 退出回看。下图使用虚构的工作室记录。
+
+![30 天设备趋势、变化日历和最近一次设备分组](docs/images/netspace-activity.png)
 
 ## 用图标和标签整理设备
 

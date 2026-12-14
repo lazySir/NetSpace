@@ -39,6 +39,19 @@ async function run() {
     await page.locator('.device-row').filter({hasText:'绘图板'}).click();
     assert.equal(await page.inputValue('#profile-tags'),'设计、共享');
     await page.fill('#device-search','');
+    await page.click('#activity-open');
+    await page.waitForSelector('#activity-bars button');
+    assert.equal(await page.locator('#activity-bars button').count(),7);
+    assert.equal(await page.locator('#activity-bars button:disabled').count(),1);
+    await page.click('[data-days="30"]');
+    await page.waitForFunction(()=>document.querySelectorAll('#activity-bars button').length===30);
+    await page.locator('#activity').screenshot({path:image('activity')});
+    await page.setViewportSize({width:320,height:850});
+    assert.ok(await page.locator('#activity').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await page.locator('#activity-calendar button:enabled').first().click();
+    await page.waitForSelector('#replay-banner');
+    await page.click('#return-current');
+    await page.setViewportSize({width:1500,height:1130});
     // Additional documentation flows.
     await page.setViewportSize({width:320,height:850});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);

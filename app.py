@@ -33,7 +33,7 @@ from web_header_check import CHECKS_BY_SCHEME, check_http_headers
 from camera_check import CAMERA_PORTS, check_camera_services
 
 
-VERSION = '1.23.0'
+VERSION = '1.24.0'
 DEVICE_CHECK_FRESH_SECONDS = 300
 RESOURCE_ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
 WEB_ROOT = RESOURCE_ROOT / 'web'
@@ -787,7 +787,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 except Exception:
                     LOGGER.exception('Cannot read local cleanup catalogue')
                     self._respond(503, {'error': '读取本地网络清理目录失败，请稍后重试'})
-        elif path in ('/api/networks', '/api/history', '/api/devices', '/api/device-timeline', '/api/events', '/api/monitor') or path.startswith('/api/history/'):
+        elif path in ('/api/networks', '/api/activity', '/api/history', '/api/devices', '/api/device-timeline', '/api/events', '/api/monitor') or path.startswith('/api/history/'):
             self._get_workspace(path)
         elif path.startswith('/api/'):
             self._respond(404, {'error': '接口不存在'})
@@ -811,6 +811,10 @@ class RequestHandler(BaseHTTPRequestHandler):
             store = self.server.state.store
             if path == '/api/networks':
                 data = {'networks': store.list_networks()}
+            elif path == '/api/activity':
+                if set(query) != {'networkId', 'days'} or query['days'][0] not in ('7', '30'):
+                    raise ValueError('请选择网络和 7 天或 30 天。')
+                data = store.activity(network_id, int(query['days'][0]))
             elif path == '/api/history':
                 data = {'scans': store.list_scans(network_id, limit)}
             elif path.startswith('/api/history/'):

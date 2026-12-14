@@ -425,8 +425,8 @@ export function createWorkspace(options) {
   });
   ui['history-compare-button'].addEventListener('click', compareHistory);
   ui['history-csv-button'].addEventListener('click', exportHistoryComparison);
-  ui['history-scan'].addEventListener('change', async () => {
-    const id = ui['history-scan'].value;
+  ui['history-scan'].addEventListener('change', () => showScan(ui['history-scan'].value));
+  async function showScan(id) {
     if (!id || options.isDemo() || options.isStopped()) return;
     const request = ++replayRequest, expectedNetwork = networkId, requestedDataGeneration = dataGeneration; loadingReplay = true; archiveError = ''; rerender();
     try {
@@ -436,7 +436,7 @@ export function createWorkspace(options) {
       replay = data.result; options.enterReplay();
     } catch (error) { if (request === replayRequest && requestedDataGeneration === dataGeneration) archiveError = '无法回看：' + error.message; }
     finally { if (request === replayRequest) { loadingReplay = false; rerender(); } }
-  });
+  }
   function leaveReplay(renderNow = true) { replayRequest++; replay = null; loadingReplay = false; if (renderNow) { options.leaveReplay(); maybeNotify(); } }
   ui['return-current'].addEventListener('click', () => leaveReplay());
   for (const field of Object.keys(EMPTY_PROFILE)) {
@@ -473,6 +473,7 @@ export function createWorkspace(options) {
   ui['event-kind-filter'].addEventListener('change', () => { eventKindFilter = ui['event-kind-filter'].value; renderEvents(); });
   ui['events-csv-button'].addEventListener('click', exportNetworkEvents);
   return {
+    get selectedNetwork() { return networkId; }, showScan,
     get replayResult() { return replay; }, render, initialize: refresh, leaveReplay,
     observeState(state) {
       if (state.monitor && !ready) { monitor = { ...monitor, ...state.monitor }; ready = true; }

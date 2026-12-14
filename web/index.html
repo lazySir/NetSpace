@@ -53,7 +53,7 @@
     <main id="main">
       <section class="workspace-heading" aria-labelledby="page-title">
         <div><div class="eyebrow"><span class="tiny-square"></span> NETSPACE // LOCAL NETWORK CONSOLE</div><h1 id="page-title">你的网络，尽在视界。</h1><p class="page-subtitle">发现身边的设备，探索它们的网络关系。</p></div>
-        <div class="workspace-tools"><span class="local-badge"><span class="status-dot"></span>本机运行</span><button class="demo-switch" id="demo-toggle" type="button" role="switch" aria-checked="false"><span>演示模式</span><span class="switch-track" aria-hidden="true"><span></span></span></button></div>
+        <div class="workspace-tools"><button id="activity-open" class="compact-button" disabled>变化看板</button><span class="local-badge"><span class="status-dot"></span>本机运行</span><button class="demo-switch" id="demo-toggle" type="button" role="switch" aria-checked="false"><span>演示模式</span><span class="switch-track" aria-hidden="true"><span></span></span></button></div>
       </section>
 
       <div class="demo-banner" id="demo-banner" hidden><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p><strong>当前为演示模式</strong><span>以下设备均为虚构数据，不代表当前局域网。</span></p><button id="leave-demo" class="text-button">返回真实网络 <span aria-hidden="true">→</span></button></div>
@@ -215,5 +215,20 @@
     <div class="device-check-actions"><button id="camera-check-close" type="button" class="button button-secondary">关闭窗口</button><button id="camera-check-cancel" type="button" class="button button-secondary" disabled>停止本次排查</button><button id="camera-check-start" type="button" class="button button-primary" disabled>开始排查这台设备</button></div>
   </dialog>
   <div class="toast" id="toast" role="status" hidden></div>
+  <dialog class="ns-modal" id="activity" aria-labelledby="activity-title">
+    <header><div><small>LOCAL HISTORY  /  本地历史</small><h2 id="activity-title">网络变化看板</h2></div><button type="button" class="compact-button" id="activity-close">关闭</button></header>
+    <div class="activity-range"><span id="activity-network"></span><div><button data-days="7" aria-pressed="true">7 天</button><button data-days="30" aria-pressed="false">30 天</button></div></div>
+    <p id="activity-status" role="status"></p>
+    <section id="activity-body" hidden>
+      <div id="activity-totals"></div>
+      <h3>每日设备数 <small>当天最后一份快照</small></h3>
+      <div id="activity-bars"></div>
+      <p id="activity-caption" aria-live="polite"></p>
+      <h3>变化日历 <small>数字为当天变化条数</small></h3>
+      <div id="activity-calendar"></div>
+      <h3>最近一次发现的设备分组</h3><div id="activity-groups"></div>
+      <p>点击有记录的日期回看快照。空白表示没有保留记录。每个网络最多保留 500 份快照。</p>
+    </section>
+  </dialog>
 </body>
 </html>
