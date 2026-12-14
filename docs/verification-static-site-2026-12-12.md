@@ -13,8 +13,8 @@
 ## 仓库回归与发布边界
 
 - python -m unittest discover -s tests -q：131 项通过。
-- Pages workflow 在推送到 main 后构建；仓库的 Pages 尚未启用，管理员需先在 Settings → Pages → Build and deployment → Source 选择 GitHub Actions，之后才可完成部署。
-- Release workflow 在推送版本标签后执行 Windows 构建和 tools/packaged_smoke.py --no-network，成功后创建或更新该标签 Release 并上传三个下载资产。
-- Pages 域名和 Release 直链是预期入口。Actions 队列和公开下载状态必须在 GitHub 上首次部署/发布完成后另行核实；本地检查不会假称远端已成功。
+- 推送 main 后 Pages 工作流构建成功；仓库 Pages API 和页面地址仍返回 404。仓库管理员需先在 Settings → Pages → Build and deployment → Source 选择 GitHub Actions，之后工作流才会执行部署。
+- 推送 v1.19.0 标签后 Windows Release 工作流成功；GitHub Release 包含 Windows ZIP、EXE 和源码 ZIP。最新版 Windows ZIP 下载链接跟随重定向后返回 HTTP 200。
+- 远端验证只用 HEAD 请求，不把二进制下载到本机；测试记录保留在本文件与 GitHub Actions 运行历史中。
 
-本记录仅覆盖静态演示构建与浏览器测试、现有 Python 回归和工作流配置。它不能证明 GitHub 远端发布已经运行，也不构成软件无漏洞的保证。
+本记录仅覆盖静态演示构建与浏览器测试、现有 Python 回归和本次 Release 发布。Pages 首次公开部署仍待仓库设置；这些检查不构成软件无漏洞的保证。

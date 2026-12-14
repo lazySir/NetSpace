@@ -9,7 +9,7 @@
 - 使用 GitHub Actions 的 Pages artifact/deploy 工作流和标签触发 Windows 打包工作流。版本包运行 --no-network 冒烟检查后，上传 EXE、Windows ZIP 与源码 ZIP；授权限定在发布作业的 contents: write。
 - 本仓库已随附 Three.js 与 OrbitControls 授权文件；静态站继续沿用这些文件，不增加 CDN、传感器、扫描器或其他运行依赖。第三方动作版本固定在工作流引用中，版本升级前应检查上游 action 发布说明及权限变化。
 
-当前仓库 Pages API 返回 404，说明还没有启用 Pages。首次部署前，需要仓库管理员在 Settings → Pages → Build and deployment → Source 选择 GitHub Actions；参见 GitHub 的[自定义工作流部署文档](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。未检测到 Pages 时，工作流会构建站点并跳过部署。Release 下载直链需等工作流实际创建对应 Release 资产后才会返回文件。
+首次检查时仓库 Pages API 返回 404，说明还没有启用 Pages。首次部署前，需要仓库管理员在 Settings → Pages → Build and deployment → Source 选择 GitHub Actions；参见 GitHub 的[自定义工作流部署文档](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。未检测到 Pages 时，工作流会构建站点并跳过部署。v1.19.0 Release 后续已由 GitHub Actions 创建，最新版 Windows ZIP 下载直链检查返回 200；部署状态记录在[验证文档](verification-static-site-2026-12-12.md)。
 
 ## 2026-12-12 GitHub 一手来源
 

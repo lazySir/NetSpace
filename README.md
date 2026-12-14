@@ -7,7 +7,7 @@
   <br>
   <strong>扫描你的局域网，观察设备拓扑。</strong>
   <br><br>
-  <a href="https://lazysir.github.io/NetSpace/">打开纯静态演示</a> &nbsp; · &nbsp;
+  <a href="https://lazysir.github.io/NetSpace/">打开纯静态演示（启用 Pages 后）</a> &nbsp; · &nbsp;
   <a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版</a>
 </div>
 
@@ -159,7 +159,7 @@ NetSpace 是一款 Windows 本地局域网设备发现与 3D 可视化工具。�
 
 ### 纯静态演示
 
-[在线打开静态演示](https://lazysir.github.io/NetSpace/)。页面只读取随站点发布的固定虚构示例，不连接本机 NetSpace，也不读取网卡或访问任何设备；设备、地址、位置和关系均不是真实网络信息。3D 场景和搜索所用文件直接由站点提供，无需 Python 或安装。
+[在线静态演示（启用 Pages 后可访问）](https://lazysir.github.io/NetSpace/)。页面只读取随站点发布的固定虚构示例，不连接本机 NetSpace，也不读取网卡或访问任何设备；设备、地址、位置和关系均不是真实网络信息。3D 场景和搜索所用文件直接由站点提供，无需 Python 或安装。
 
 ![NetSpace 公开静态演示：虚构网络设备列表、黑绿风格 3D 拓扑和下载入口](docs/images/netspace-static-demo.png)
 
