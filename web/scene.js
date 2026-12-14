@@ -180,10 +180,15 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
     group.position.copy(position);
     const radius = kind === 'gateway' ? 0.88 : kind === 'self' ? 0.42 : 0.29;
     const coreMaterial = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: kind === 'gateway' ? 0.25 : 0.8, depthWrite: false });
-    const core = new THREE.Mesh(
-      kind === 'self' ? new THREE.BoxGeometry(radius * 1.5, radius * 1.5, radius * 1.5) : new THREE.IcosahedronGeometry(radius, kind === 'gateway' ? 1 : 2),
-      coreMaterial
-    );
+    const shape = kind === 'device' ? device.profile?.icon : kind;
+    let geometry;
+    if (shape === 'phone' || shape === 'tablet') geometry = new THREE.BoxGeometry(shape === 'phone' ? .38 : .58, .79, .14);
+    else if (shape === 'drive') geometry = new THREE.CylinderGeometry(.34, .34, .7, 12);
+    else if (shape === 'printer' || shape === 'router') geometry = new THREE.BoxGeometry(.85, .35, .55);
+    else if (['tv', 'monitor', 'laptop'].includes(shape)) geometry = new THREE.BoxGeometry(.94, .55, .17);
+    else if (kind === 'self') geometry = new THREE.BoxGeometry(radius * 1.5, radius * 1.5, radius * 1.5);
+    else geometry = new THREE.IcosahedronGeometry(radius, kind === 'gateway' ? 1 : 2);
+    const core = new THREE.Mesh(geometry, coreMaterial);
     group.add(core);
 
     const edgeGeometry = new THREE.EdgesGeometry(core.geometry);

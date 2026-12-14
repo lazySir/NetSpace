@@ -1,3 +1,4 @@
+import { createLayout } from '/layout.js';
 import { createActivity } from '/activity.js';
 import { createWorkspace } from '/workspace.js';
 import { buildDeviceCsv } from '/csv.js';
@@ -41,6 +42,7 @@ let demoResult = null;
 let joinedScan = false;
 let workspace = null;
 let activity = null;
+let layout = null;
 let deviceCheck = null;
 let webHeaderCheck = null;
 let cameraCheck = null;
@@ -334,6 +336,7 @@ function render() {
   deviceTimeline?.observe(realState);
   deviceArchive?.observe(realState);
   activity?.sync();
+  layout?.sync();
   if (deviceCheck?.busy || webHeaderCheck?.busy || cameraCheck?.busy) ui['monitor-toggle'].disabled = true;
 }
 
@@ -443,6 +446,7 @@ workspace = createWorkspace({
   leaveReplay: () => { selectedId = null; resetDeviceFilters(); render(); },
   patchProfile: (networkId, deviceKey, profile) => { for (const result of realResults.values()) if (result.networkId === networkId) for (const device of result.devices) if (device.deviceKey === deviceKey) device.profile = { ...profile }; },
 });
+layout = createLayout(ui, () => ({ result: activeResult(), source: demo ? 'demo' : workspace.replayResult ? 'history' : 'current', disabled: stopped || booting, revision: realState.dataRevision }));
 activity = createActivity({ui, api, workspace, context: () => ({
   disabled: stopped || demo || booting, revision: realState.dataRevision,
   network: workspace.selectedNetwork, label: ui['network-filter'].selectedOptions[0]?.textContent,

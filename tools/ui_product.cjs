@@ -52,6 +52,25 @@ async function run() {
     await page.waitForSelector('#replay-banner');
     await page.click('#return-current');
     await page.setViewportSize({width:1500,height:1130});
+    await page.click('#layout-open');
+    await page.waitForSelector('#map-surface button');
+    assert.equal(await page.locator('#map-surface button').count(),12);
+    const item = page.locator('#map-surface button').first();
+    const initial = await item.boundingBox();
+    await item.press('ArrowRight');
+    assert.ok((await item.boundingBox()).x > initial.x);
+    await page.click('#layout-save');
+    await page.click('#layout-close');
+    await page.click('#layout-open');
+    assert.ok((await item.boundingBox()).x > initial.x);
+    const download = page.waitForEvent('download');
+    await page.click('#layout-png');
+    const file = await download;
+    assert.match(file.suggestedFilename(), /netspace-current-.*png/);
+    await file.saveAs(image('groups-export'));
+    await page.locator('#layout').screenshot({path:image('groups')});
+    await page.click('#layout-reset');
+    await page.click('#layout-close');
     // Additional documentation flows.
     await page.setViewportSize({width:320,height:850});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);

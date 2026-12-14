@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/images/netspace-banner.svg" alt="NetSpace 局域网视界" width="100%">
-  <p><b>Windows 10 / 11 · x64 · v1.24.0</b></p>
+  <p><b>Windows 10 / 11 · x64 · v1.25.0</b></p>
   <p><a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版</a>　·　<a href="https://github.com/lazySir/NetSpace/releases">所有版本</a>　·　<a href="docs/guide.md">图文手册</a></p>
 </div>
 
@@ -30,6 +30,14 @@
 ![Windows 托盘菜单，包含打开窗口、在浏览器中打开及退出并停止服务](docs/images/netspace-tray.png)
 
 独立窗口使用系统 WebView2 运行时。组件不可用时自动改用浏览器，也可运行 `NetSpace.exe --browser`。在浏览器模式下关闭标签页会保留本机服务，请用页面底部 **停止服务** 退出。使用 `--no-browser` 可只启动服务。
+
+## 整理空间，导出分组图
+
+点击 **2D 分组图**，按房间或用途查看整份快照（最多 256 台）。在档案里指定手机、平板、存储等图标后，普通设备的 3D 形状也会改变。拖动设备，或选中后用方向键微调。点击 **保存布局** 可在同一浏览器或桌面窗口中复用位置。**按分组重排** 会重置画布，保存后生效。调整位置不会更改档案分组。
+
+![虚构工作室的分组视图，分为基础设施、工作室和客厅](docs/images/netspace-groups.png)
+
+**导出高清 PNG** 会包含设备名称、地址、时间与数据来源，分享前请核对隐私。虚构演示与历史回放也可以导出。布局单独保存在当前浏览器或 WebView2 的本机存储，使用网络和设备记录标识，不进入 SQLite 备份。
 
 ## 看过去一周或一个月的变化
 

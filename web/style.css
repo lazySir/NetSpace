@@ -134,3 +134,8 @@ dialog.device-timeline-dialog{width:min(720px,calc(100vw - 32px))}.timeline-targ
 #activity-calendar small{color:inherit;font:12px/1.5 monospace}#activity-calendar button:disabled{opacity:.55}#activity-calendar button:enabled:hover{border-color:var(--accent)}
 #activity-groups{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;overflow-wrap:anywhere}
 @media(max-width:520px){#activity-totals{grid-template-columns:1fr 1fr}#activity-calendar{grid-template-columns:repeat(4,minmax(0,1fr))}.workspace-tools{gap:6px}}
+#layout{width:min(970px,calc(100vw - 20px))}#layout-scroll{overflow:auto;margin:14px 0;max-height:56dvh;border-radius:10px;border:1px solid var(--line)}
+#map-surface{width:900px;position:relative}#map-surface canvas{width:100%;height:100%;display:block}
+#map-surface button{position:absolute;inset:0 auto auto 0;width:176px;height:57px;touch-action:none;border:0;border-radius:9px;cursor:grab;background:transparent}
+#map-surface button:active{cursor:grabbing}#map-surface button:hover{background:#8bfbab12;outline:2px solid var(--accent)}
+#layout footer{display:flex;flex-wrap:wrap;gap:8px}#layout-png{margin-left:auto}

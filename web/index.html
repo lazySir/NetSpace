@@ -53,7 +53,7 @@
     <main id="main">
       <section class="workspace-heading" aria-labelledby="page-title">
         <div><div class="eyebrow"><span class="tiny-square"></span> NETSPACE // LOCAL NETWORK CONSOLE</div><h1 id="page-title">你的网络，尽在视界。</h1><p class="page-subtitle">发现身边的设备，探索它们的网络关系。</p></div>
-        <div class="workspace-tools"><button id="activity-open" class="compact-button" disabled>变化看板</button><span class="local-badge"><span class="status-dot"></span>本机运行</span><button class="demo-switch" id="demo-toggle" type="button" role="switch" aria-checked="false"><span>演示模式</span><span class="switch-track" aria-hidden="true"><span></span></span></button></div>
+        <div class="workspace-tools"><button id="layout-open" class="compact-button" disabled>2D 分组图</button><button id="activity-open" class="compact-button" disabled>变化看板</button><span class="local-badge"><span class="status-dot"></span>本机运行</span><button class="demo-switch" id="demo-toggle" type="button" role="switch" aria-checked="false"><span>演示模式</span><span class="switch-track" aria-hidden="true"><span></span></span></button></div>
       </section>
 
       <div class="demo-banner" id="demo-banner" hidden><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p><strong>当前为演示模式</strong><span>以下设备均为虚构数据，不代表当前局域网。</span></p><button id="leave-demo" class="text-button">返回真实网络 <span aria-hidden="true">→</span></button></div>
@@ -229,6 +229,13 @@
       <h3>最近一次发现的设备分组</h3><div id="activity-groups"></div>
       <p>点击有记录的日期回看快照。空白表示没有保留记录。每个网络最多保留 500 份快照。</p>
     </section>
+  </dialog>
+  <dialog id="layout" class="ns-modal" aria-labelledby="layout-title">
+    <header><div><small>NETWORK ATLAS　/　模拟布局</small><h2 id="layout-title">设备分组图</h2></div><button id="layout-close" class="compact-button">返回 3D</button></header>
+    <p id="layout-source"></p>
+    <div id="layout-scroll"><div id="map-surface"><canvas aria-hidden="true"></canvas></div></div>
+    <footer><button id="layout-reset" class="compact-button">按分组重排</button><button id="layout-save" class="compact-button">保存布局</button><button id="layout-png" class="compact-button">导出高清 PNG</button></footer>
+    <p id="layout-note" role="status"></p>
   </dialog>
 </body>
 </html>
