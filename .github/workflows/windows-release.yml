@@ -39,7 +39,12 @@ jobs:
           NETSPACE_RUNNER: ${{ runner.environment }}
         run: |
           $version = python -c "from app import VERSION; print(VERSION)"
-          ./tools/installer_smoke.ps1 -OutputDirectory dist/release -Version $version -ExerciseInstall
+          try {
+            ./tools/installer_smoke.ps1 -OutputDirectory dist/release -Version $version -ExerciseInstall
+          } catch {
+            Write-Output "::error title=Installer test failed at line $($_.InvocationInfo.ScriptLineNumber)::$($_.Exception.Message)"
+            throw
+          }
       - name: Publish installer, portable files, offline demo, source and checksums
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         shell: pwsh

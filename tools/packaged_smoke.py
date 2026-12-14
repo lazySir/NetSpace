@@ -74,6 +74,8 @@ def main():
     system_root = environment.get('SystemRoot', r'C:\Windows')
     environment['PATH'] = os.path.join(system_root, 'System32')
     data_folder = tempfile.TemporaryDirectory(prefix='netspace-package-')
+    # --data-dir isolates SQLite; startup logs use LOCALAPPDATA independently.
+    environment['LOCALAPPDATA'] = data_folder.name
 
     def launch():
         return subprocess.Popen([executable, '--no-browser', '--port', str(args.port),
@@ -110,7 +112,8 @@ def main():
 
     try:
         wait_start()
-        checks.append('bundled runtime without Python on PATH')
+        assert (Path(data_folder.name) / 'NetSpace' / 'netspace.log').is_file(), 'Expected isolated startup logs'
+        checks.append('bundled runtime and isolated application logs')
         for resource in ('/', '/app.js', '/activity.js', '/layout.js', '/preferences.js', '/welcome.js', '/api.js', '/device-check.js', '/device-check-report.js', '/web-header-check.js', '/camera-check.js', '/device-timeline.js', '/data-cleanup.js', '/device-archive.js', '/archive-search.js', '/workspace.js', '/csv.js', '/identity.js', '/scene.js', '/style.css',
                          '/vendor/three.module.js', '/vendor/three.core.js', '/vendor/OrbitControls.js', '/vendor/fuse.min.js'):
             bundled = request(resource)
