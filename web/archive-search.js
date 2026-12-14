@@ -25,7 +25,7 @@ function matchesMode(device, mode) {
 export function createArchiveIndex(devices) {
   const entries = devices.map((device, index) => ({
     device, index,
-    text: [device.name, device.displayName, device.profile?.alias, device.hostname, device.profile?.group].map(text).filter(Boolean),
+    text: [device.name, device.displayName, device.profile?.alias, device.hostname, device.profile?.group, device.profile?.tags, device.profile?.category].map(text).filter(Boolean),
     ip: text(device.ip),
     mac: text(device.mac),
     compactMac: compactMac(text(device.mac)),

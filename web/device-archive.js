@@ -41,6 +41,8 @@ export function createDeviceArchive(options) {
     heading.append(presence); item.append(heading);
     const tags = node('p', 'archive-device-tags');
     tags.append(node('span', '', KINDS[device.kind] || '网络设备'));
+    if (profile.category) tags.append(node('span', '', profile.category));
+    if (profile.tags) tags.append(node('span', '', profile.tags));
     if (profile.known === true) tags.append(node('span', '', '已认识'));
     if (profile.ignored === true) tags.append(node('span', '', '已忽略提醒'));
     if (device.kind !== 'self' && profile.known !== true && profile.ignored !== true) tags.append(node('span', 'archive-review', '待复核'));

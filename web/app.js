@@ -74,6 +74,11 @@ function makeDemoResult() {
 
 function activeResult() { return demo ? demoResult : workspace?.replayResult || realResults.get(interfaceId) || null; }
 function currentInterface() { return interfaces.find((item) => String(item.id) === interfaceId) || null; }
+function deviceIcon(device) {
+  const custom = device.profile?.icon;
+  if (['monitor', 'laptop', 'router', 'phone', 'tablet', 'printer', 'tv', 'drive'].includes(custom)) return custom;
+  return device.kind === 'gateway' ? 'router' : device.kind === 'self' ? 'laptop' : 'monitor';
+}
 function deviceName(device) { return device.profile?.alias || device.hostname || kindNames[device.kind] || '网络设备'; }
 function isScanning() { return !stopped && (scanStarting || realState.status === 'scanning'); }
 function deviceMatches(device) {
@@ -82,7 +87,7 @@ function deviceMatches(device) {
   const group = typeof device.profile?.group === 'string' ? device.profile.group.trim() : '';
   if (groupFilter === 'ungrouped' && group) return false;
   if (groupFilter.startsWith('group:') && group !== groupFilter.slice(6)) return false;
-  return !query || [device.profile?.alias, device.profile?.notes, device.profile?.group, device.hostname, device.ip, device.mac, kindNames[device.kind], statusNames[device.status]].some((value) => String(value || '').toLocaleLowerCase().includes(query));
+  return !query || [device.profile?.alias, device.profile?.notes, device.profile?.tags, device.profile?.category, device.profile?.group, device.hostname, device.ip, device.mac, kindNames[device.kind], statusNames[device.status]].some((value) => String(value || '').toLocaleLowerCase().includes(query));
 }
 function resetDeviceFilters() { statusFilter = ''; needsReview = false; groupFilter = ''; query = ''; ui['device-search'].value = ''; ui['device-status-filter'].value = ''; ui['device-group-filter'].value = ''; ui['needs-review-filter'].checked = false; }
 function renderGroupFilter(devices) {
@@ -212,7 +217,7 @@ function renderList(devices, allCount) {
     const button = document.createElement('button'); button.type = 'button'; button.className = 'device-row'; button.dataset.kind = device.kind || 'device'; button.dataset.deviceId = device.id;
     button.setAttribute('aria-pressed', String(device.id === selectedId));
     button.setAttribute('aria-label', deviceName(device) + '，' + device.ip + '，' + (statusNames[device.status] || '待确认'));
-    const symbol = document.createElement('span'); symbol.className = 'device-row-icon'; symbol.append(icon(device.kind === 'gateway' ? 'router' : device.kind === 'self' ? 'laptop' : 'monitor'));
+    const symbol = document.createElement('span'); symbol.className = 'device-row-icon'; symbol.append(icon(deviceIcon(device)));
     const main = document.createElement('span'); main.className = 'device-row-main';
     const name = document.createElement('span'); name.className = 'device-row-name'; name.textContent = deviceName(device); name.title = deviceName(device);
     const ip = document.createElement('span'); ip.className = 'device-row-ip mono'; ip.textContent = device.ip;
@@ -229,12 +234,12 @@ function renderList(devices, allCount) {
 function renderDetails(device, result) {
   ui['detail-empty'].hidden = Boolean(device); ui['detail-content'].hidden = !device;
   if (!device) return;
-  text('detail-kind', kindNames[device.kind] || '网络设备'); text('detail-name', deviceName(device));
+  text('detail-kind', [kindNames[device.kind] || '网络设备', device.profile?.category].filter(Boolean).join(' · ')); text('detail-name', deviceName(device));
   text('detail-ip-heading', device.ip || '未知地址'); text('detail-ip', device.ip || '未提供');
   text('detail-mac', device.mac || '未解析'); text('detail-hostname', device.hostname || '未获取');
   text('detail-latency', Number.isFinite(device.latencyMs) ? device.latencyMs.toFixed(1) + ' ms' : '未测得');
   text('detail-subnet', result.scope?.cidr || result.interface?.cidr || '未知');
-  ui['detail-device-icon'].dataset.kind = device.kind; ui['detail-icon-use'].setAttribute('href', '#i-' + (device.kind === 'gateway' ? 'router' : device.kind === 'self' ? 'laptop' : 'monitor'));
+  ui['detail-device-icon'].dataset.kind = device.kind; ui['detail-icon-use'].setAttribute('href', '#i-' + (deviceIcon(device)));
   text('detail-status', statusNames[device.status] || '待确认'); ui['detail-status'].dataset.status = device.status || 'unverified';
   ui['detail-evidence'].replaceChildren();
   for (const evidence of device.evidence?.length ? device.evidence : ['未提供发现依据']) {

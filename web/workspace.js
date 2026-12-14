@@ -1,7 +1,7 @@
 import { buildHistoryComparisonCsv, buildNetworkEventsCsv } from '/csv.js';
 import { deviceIdentity } from '/identity.js';
 import Fuse from '/vendor/fuse.min.js';
-const EMPTY_PROFILE = { alias: '', notes: '', group: '', known: false, ignored: false };
+const EMPTY_PROFILE = { category: '', tags: '', icon: '', alias: '', notes: '', group: '', known: false, ignored: false };
 const EVENT_LABELS = { new: '新设备', returned: '再次发现', not_seen: '本次未见', ip_changed: 'IP 已变化' };
 
 // Persistent records belong to the server; view modes and unsaved drafts stay local.
@@ -282,7 +282,7 @@ export function createWorkspace(options) {
     if (!draft) { draft = { values: serverProfile, dirty: false, saving: false, error: false, message: '' }; drafts.set(key, draft); }
     if (!draft.dirty && !draft.saving) draft.values = serverProfile;
     const changed = profileKey !== key; profileKey = key;
-    for (const field of ['alias', 'notes', 'group', 'known', 'ignored']) {
+    for (const field of Object.keys(EMPTY_PROFILE)) {
       const input = ui['profile-' + field], value = draft.values[field];
       if (changed || !draft.dirty && !draft.saving) { if (input.type === 'checkbox') input.checked = Boolean(value); else if (input.value !== value) input.value = value || ''; }
       input.disabled = readonly() || !persistent || draft.saving || !ready;
@@ -439,7 +439,7 @@ export function createWorkspace(options) {
   });
   function leaveReplay(renderNow = true) { replayRequest++; replay = null; loadingReplay = false; if (renderNow) { options.leaveReplay(); maybeNotify(); } }
   ui['return-current'].addEventListener('click', () => leaveReplay());
-  for (const field of ['alias', 'notes', 'group', 'known', 'ignored']) {
+  for (const field of Object.keys(EMPTY_PROFILE)) {
     ui['profile-' + field].addEventListener('input', () => {
       const draft = drafts.get(profileKey); if (!draft || readonly()) return;
       const input = ui['profile-' + field]; draft.values = { ...draft.values, [field]: input.type === 'checkbox' ? input.checked : input.value };

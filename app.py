@@ -33,7 +33,7 @@ from web_header_check import CHECKS_BY_SCHEME, check_http_headers
 from camera_check import CAMERA_PORTS, check_camera_services
 
 
-VERSION = '1.22.0'
+VERSION = '1.23.0'
 DEVICE_CHECK_FRESH_SECONDS = 300
 RESOURCE_ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
 WEB_ROOT = RESOURCE_ROOT / 'web'

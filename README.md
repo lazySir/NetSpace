@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/images/netspace-banner.svg" alt="NetSpace 局域网视界" width="100%">
-  <p><b>Windows 10 / 11 · x64 · v1.22.0</b></p>
+  <p><b>Windows 10 / 11 · x64 · v1.23.0</b></p>
   <p><a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版</a>　·　<a href="https://github.com/lazySir/NetSpace/releases">所有版本</a>　·　<a href="docs/guide.md">图文手册</a></p>
 </div>
 
@@ -30,6 +30,12 @@
 ![Windows 托盘菜单，包含打开窗口、在浏览器中打开及退出并停止服务](docs/images/netspace-tray.png)
 
 独立窗口使用系统 WebView2 运行时。组件不可用时自动改用浏览器，也可运行 `NetSpace.exe --browser`。在浏览器模式下关闭标签页会保留本机服务，请用页面底部 **停止服务** 退出。使用 `--no-browser` 可只启动服务。
+
+## 用图标和标签整理设备
+
+在右侧 **设备档案** 里输入分类，选一个图标，再加上“设计、共享”这样的标签。点击 **保存档案**，在左侧搜索“共享”即可找到对应设备。分类和图标可随时改回，历史快照保留当时的资料。
+
+<img src="docs/images/netspace-profile.png" width="245" alt="虚构绘图板的档案，已选择平板图标并填写设计和共享标签">
 
 ## 找回一台曾经出现过的设备
 

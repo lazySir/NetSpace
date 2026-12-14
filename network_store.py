@@ -21,7 +21,8 @@ from contextlib import contextmanager
 
 DEFAULT_PROFILE = {'alias': '', 'notes': '', 'group': '',
                    'known': False, 'ignored': False}
-PROFILE_TEXT_LIMITS = {'alias': 80, 'notes': 1000, 'group': 40}
+PROFILE_TEXT_LIMITS = {'alias': 80, 'notes': 1000, 'group': 40, 'tags': 120, 'category': 24}
+PROFILE_ICONS = ('', 'monitor', 'router', 'tablet', 'laptop', 'phone', 'printer', 'drive', 'tv')
 SNAPSHOT_RETENTION = 500
 EVENT_RETENTION = 2000
 
@@ -82,10 +83,13 @@ def _network_identity(result):
 
 
 def _validate_profile(changes):
-    if not isinstance(changes, dict) or set(changes) - set(DEFAULT_PROFILE):
+    if not isinstance(changes, dict) or set(changes) - set(DEFAULT_PROFILE) - {'category', 'tags', 'icon'}:
         raise ValueError('设备资料包含无效字段。')
     for field, value in changes.items():
-        if field in PROFILE_TEXT_LIMITS:
+        if field == 'icon':
+            if value not in PROFILE_ICONS:
+                raise ValueError('请选择列表中的设备图标。')
+        elif field in PROFILE_TEXT_LIMITS:
             if not isinstance(value, str) or len(value) > PROFILE_TEXT_LIMITS[field]:
                 raise ValueError('设备资料的文字类型或长度不正确。')
         elif type(value) is not bool:
