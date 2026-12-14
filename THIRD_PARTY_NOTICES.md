@@ -25,3 +25,7 @@ The portable Windows application includes the CPython runtime. Python is distrib
 ## PyInstaller
 
 The standalone executable is generated using PyInstaller, distributed under GPL v2 or later with its bootloader exception permitting distribution of bundled applications under their own licenses. See https://pyinstaller.org/en/stable/license.html .
+
+## Microsoft Edge WebView2 SDK 1.0.3351.48
+
+The x64 Windows build distributes the Core and WinForms managed assemblies and the native x64 WebView2 loader from https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3351.48. The SDK license and notices are included as `WEBVIEW2-LICENSE.txt` and `WEBVIEW2-NOTICE.txt`. The WebView2 Runtime is supplied separately by the operating environment.

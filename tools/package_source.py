@@ -12,7 +12,7 @@ def main():
     destination = Path(args.destination).resolve() if args.destination else root / 'dist' / 'NetSpace-Source.zip'
     destination.parent.mkdir(exist_ok=True)
     sources = [path for path in root.iterdir() if path.is_file()
-               and path.suffix in ('.py', '.md', '.bat', '.ps1', '.spec')]
+               and (path.suffix in ('.py', '.md', '.bat', '.ps1', '.spec') or path.name == 'vercel.json')]
     for directory in ('.github', 'static_demo', 'web', 'assets', 'tests', 'tools', 'docs'):
         sources.extend(path for path in (root / directory).rglob('*')
                        if path.is_file() and '__pycache__' not in path.parts

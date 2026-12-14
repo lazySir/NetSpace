@@ -25,6 +25,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
+from desktop import open_ui, close_ui, restore_window
 from monitoring import MonitorController
 from network_store import NetworkStore
 from device_check import SERVICES, probe_tcp_port
@@ -32,7 +33,7 @@ from web_header_check import CHECKS_BY_SCHEME, check_http_headers
 from camera_check import CAMERA_PORTS, check_camera_services
 
 
-VERSION = '1.21.0'
+VERSION = '1.22.0'
 DEVICE_CHECK_FRESH_SECONDS = 300
 RESOURCE_ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
 WEB_ROOT = RESOURCE_ROOT / 'web'
@@ -1049,7 +1050,10 @@ def existing_instance_url(port):
 def main():
     parser = argparse.ArgumentParser(description='NetSpace Windows LAN 3D map')
     parser.add_argument('--port', type=int, default=8765)
-    parser.add_argument('--no-browser', action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--no-browser', dest='mode', action='store_const', const='none')
+    modes.add_argument('--browser', dest='mode', action='store_const', const='browser')
+    parser.set_defaults(mode='desktop')
     parser.add_argument('--data-dir', help='本地数据保存目录，默认 LOCALAPPDATA/NetSpace')
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
@@ -1064,7 +1068,7 @@ def main():
     except OSError:
         existing = existing_instance_url(args.port)
         if existing:
-            if not args.no_browser:
+            if args.mode == 'browser' or (args.mode == 'desktop' and not restore_window(args.port)):
                 webbrowser.open(existing)
             return
         server = create_server(port=0, store=NetworkStore(str(data_dir / 'netspace.db')))
@@ -1072,14 +1076,16 @@ def main():
     LOGGER.info('NetSpace %s started at %s', VERSION, url)
     if sys.stdout is not None:
         print('NetSpace: ' + url, flush=True)
-    if not args.no_browser:
-        threading.Timer(.5, lambda: webbrowser.open(url)).start()
+    window = None
     try:
+        root = RESOURCE_ROOT if getattr(sys, 'frozen', False) else RESOURCE_ROOT / 'build'
+        window = open_ui(args.mode, root, server.server_port, server)
         server.serve_forever(poll_interval=.25)
     except KeyboardInterrupt:
         pass
     finally:
         server.state.stopping.set()
+        close_ui(window)
         server.server_close()
         LOGGER.info('NetSpace stopped')
 
