@@ -36,6 +36,12 @@ def main():
                 for i, device in enumerate(result['devices']):
                     device['profile'] = store.update_profile(result['networkId'], device['deviceKey'],
                         dict(group=['基础设施', '工作室', '客厅'][i % 3], known=i < 7))
+        # A separate downloadable SQLite image contains only generated fictional observations.
+        import sqlite3
+        output_backup = ROOT / 'artifacts' / 'valid-backup.db'
+        output_backup.parent.mkdir(exist_ok=True)
+        target = sqlite3.connect(str(output_backup))
+        store.backup_to(target); target.close()
         server.state.result = result
         server.state.status = 'complete'
         threading.Thread(target=server.serve_forever, daemon=True).start()

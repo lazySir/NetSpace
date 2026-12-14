@@ -95,7 +95,10 @@ async function run() {
       if (url.pathname === '/api/devices') {
         const networkId = url.searchParams.get('networkId');
         if (!records.has(networkId)) return respond({ error: 'A saved device request must identify a fixture network' }, 400);
-        return plannedResponse(url.pathname, networkId, { devices: records.get(networkId) }, respond);
+        const start = Number(url.searchParams.get('after')), size = Number(url.searchParams.get('limit'));
+        assert.equal(size, 50);
+        const all = records.get(networkId), devices = all.slice(start, start + size);
+        return plannedResponse(url.pathname, networkId, { devices, total:all.length, after:start+size<all.length ? start+size : null }, respond);
       }
       if (url.pathname === '/api/history') return respond({ scans: [] });
       if (url.pathname === '/api/events') return respond({ events: [], unreadCount: 0, notificationsEnabled: true });
@@ -110,7 +113,7 @@ async function run() {
     const currentBefore = await page.locator('#device-list').innerText();
     const selectedBefore = await page.locator('#detail-ip').innerText();
     const baselineReads = requests.filter(item => item.path === '/api/devices').length;
-    assert.equal(baselineReads, requests.filter(item => item.path === '/api/history').length, 'startup saved-device reads belong only to the existing workspace refresh');
+    assert.equal(baselineReads, 0, 'startup must not fetch the entire archive');
     await page.waitForTimeout(700);
     assert.equal(requests.filter(item => item.path === '/api/devices').length, baselineReads, 'idle archive must not refresh saved devices in the background');
     await page.locator('#archive-open').click();
@@ -124,10 +127,12 @@ async function run() {
     assert.equal(await page.locator('#archive-empty').isVisible(), false);
     assert.equal(await page.locator('#archive-more').isVisible(), true, 'long catalogues offer an explicit next page');
     const initialSummary = await page.locator('#archive-summary').innerText();
-    for (const count of [60, 5, 4, 50]) assert.match(initialSummary, new RegExp('(^|\\D)' + count + '(\\D|$)'), 'summary exposes total, missing, review and visible counts');
+    for (const count of [60, 50]) assert.match(initialSummary, new RegExp('(^|\\D)' + count + '(\\D|$)'), 'first page exposes total and loaded counts');
     await page.locator('#archive-more').click();
     await page.waitForFunction(() => document.querySelectorAll('#archive-list > li').length === 60);
     assert.equal(await page.locator('#archive-more').isVisible(), false, 'the next-page action disappears after the final row');
+    const finalSummary = await page.locator('#archive-summary').innerText();
+    for (const count of [60,5,4]) assert.match(finalSummary,new RegExp('(^|\\D)' + count + '(\\D|$)'), 'complete summary covers total, missing and review counts');
     assert.equal(await page.locator('#archive-list > li[data-device-key="archive-shared-old"]').count(), 1);
     assert.equal(await page.locator('#archive-list > li[data-device-key="archive-shared-new"]').count(), 1, 'different stable keys sharing an IP must remain separate records');
     await page.locator('#archive-search').fill('Stduio Prnter');

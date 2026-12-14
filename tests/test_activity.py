@@ -23,3 +23,37 @@ class ActivityTests(unittest.TestCase):
             self.store.activity('a'*32, 30)
         with self.assertRaises(ValueError):
             self.store.activity(self.key, 8)
+
+    def test_preview_backup_integrity_shape_counts_and_input_bounds(self):
+        import sqlite3, tempfile
+        from pathlib import Path
+
+        handle=tempfile.NamedTemporaryFile(suffix='.db',delete=False)
+        handle.close(); target=Path(handle.name)
+        try:
+            copy=sqlite3.connect(str(target))
+            self.store.backup_to(copy);copy.close()
+            good=target.read_bytes()
+        finally: target.unlink(missing_ok=True)
+        checked=self.store.preview_backup(good)
+        self.assertEqual(checked['integrity'],'ok')
+        self.assertEqual(checked['networks'],1)
+        for bad in [b'no database'+b' '*150,good[:100], good+b'x'*32]:
+            with self.assertRaises(ValueError): self.store.preview_backup(bad)
+        for bad in [b'tiny',b'x'*1024]:
+            with self.assertRaises(ValueError): self.store.preview_backup(bad,256)
+        with self.assertRaises(ValueError): self.store.preview_backup('x'*150)
+        # The uploaded file always stays read-only and temporary material is removed.
+        self.assertEqual(self.store.list_networks()[0]['id'],self.key)
+
+    def test_page_has_stable_cursor_and_network_scope(self):
+        first = self.store.device_page(self.key, 1)
+        self.assertEqual(first['total'], 2)
+        self.assertEqual(len(first['devices']), 1)
+        last = self.store.device_page(self.key, 1, first['after'])
+        self.assertIsNone(last['after'])
+        self.assertNotEqual(first['devices'][0]['deviceKey'],last['devices'][0]['deviceKey'])
+        self.assertEqual(self.store.device_page('b'*32, 10)['devices'], [])
+        for limit in (0, 201, -1):
+            with self.assertRaises(ValueError):
+                self.store.device_page(self.key, limit)

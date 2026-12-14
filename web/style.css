@@ -139,3 +139,6 @@ dialog.device-timeline-dialog{width:min(720px,calc(100vw - 32px))}.timeline-targ
 #map-surface button{position:absolute;inset:0 auto auto 0;width:176px;height:57px;touch-action:none;border:0;border-radius:9px;cursor:grab;background:transparent}
 #map-surface button:active{cursor:grabbing}#map-surface button:hover{background:#8bfbab12;outline:2px solid var(--accent)}
 #layout footer{display:flex;flex-wrap:wrap;gap:8px}#layout-png{margin-left:auto}
+#backup-preview{width:min(620px,calc(100vw - 24px))}#backup-check-status{color:var(--mint)}
+#backup-counts:not(:empty){display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin:18px 0}
+#backup-counts div{border-radius:8px;background:var(--bg);padding:14px;font-size:13px;color:var(--muted)}#backup-counts strong{display:block;font-size:23px;color:var(--text)}

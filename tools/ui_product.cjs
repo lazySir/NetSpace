@@ -15,7 +15,7 @@ async function run() {
     page.setDefaultTimeout(6500);
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
-      if (url.origin !== base || route.request().method() !== 'GET' && url.pathname !== '/api/profile') {
+      if (url.origin !== base || route.request().method() !== 'GET' && !['/api/profile','/api/backup-preview'].includes(url.pathname)) {
         errors.push(url.pathname); return route.abort();
       }
       return route.continue();
@@ -39,6 +39,13 @@ async function run() {
     await page.locator('.device-row').filter({hasText:'绘图板'}).click();
     assert.equal(await page.inputValue('#profile-tags'),'设计、共享');
     await page.fill('#device-search','');
+    await page.click('#backup-check');
+    await page.locator('#backup-file').setInputFiles({name:'invalid.db',mimeType:'application/vnd.sqlite3',buffer:Buffer.alloc(240,65)});
+    await page.waitForFunction(()=>document.getElementById('backup-check-status').textContent.includes('原有数据未受影响'));
+    await page.locator('#backup-file').setInputFiles('artifacts/valid-backup.db');
+    await page.waitForFunction(()=>document.getElementById('backup-check-status').textContent.includes('未导入'));
+    await page.locator('#backup-preview').screenshot({path:image('backup-preview')});
+    await page.click('#backup-dismiss');
     await page.click('#activity-open');
     await page.waitForSelector('#activity-bars button');
     assert.equal(await page.locator('#activity-bars button').count(),7);

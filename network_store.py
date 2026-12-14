@@ -472,6 +472,66 @@ class NetworkStore:
                     (network_id, device_key))
             return profile
 
+    def device_page(self, network_id, limit, after=0):
+        if (not re.fullmatch(r'[0-9a-f]{32}', network_id or '') or type(limit) is not int or
+                not 1 <= limit <= 200 or type(after) is not int or not 0 <= after < 2**63):
+            raise ValueError('设备档案分页条件无效。')
+        with self._lock:
+            total = self._connection.execute('SELECT COUNT(*) FROM devices WHERE network_id=?',
+                                             (network_id,)).fetchone()[0]
+            rows = self._connection.execute(
+                'SELECT rowid AS cursor, * FROM devices WHERE network_id=? AND rowid>? ORDER BY rowid LIMIT ?',
+                (network_id, after, limit + 1)).fetchall()
+            devices = []
+            for row in rows[:limit]:
+                device = self._enriched_device(json.loads(row['data']), row['device_key'],
+                                               json.loads(row['profile']), row['first_seen'], row['last_seen'])
+                device['present'] = bool(row['present'])
+                devices.append(device)
+            return {'devices': devices, 'total': total, 'after': rows[limit-1]['cursor'] if len(rows) > limit else None}
+
+    def preview_backup(self, source, max_bytes=128 * 1024 * 1024):
+        """Inspect a private temporary copy. Never open the live database for writing."""
+        import tempfile
+        from pathlib import Path
+        if not isinstance(source, bytes) or not 100 <= len(source) <= max_bytes:
+            raise ValueError('备份文件大小超出限制。')
+        if not source.startswith(b'SQLite format 3\0'):
+            raise ValueError('请选择本程序生成的 SQLite 文件。')
+        with tempfile.TemporaryDirectory(prefix='netspace-preview-') as folder:
+            path = Path(folder) / 'preview.db'
+            path.write_bytes(source)
+            connection = sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True)
+            try:
+                connection.execute('PRAGMA trusted_schema=OFF')
+                connection.execute('PRAGMA query_only=ON')
+                import time
+                deadline = time.monotonic() + 10
+                connection.set_progress_handler(lambda: time.monotonic() > deadline, 10000)
+                size = connection.execute('PRAGMA page_size').fetchone()[0]
+                pages = connection.execute('PRAGMA page_count').fetchone()[0]
+                if size * pages != len(source) or connection.execute('PRAGMA user_version').fetchone()[0] != 0:
+                    raise ValueError('文件长度或数据库版本不匹配。')
+                required = ('networks', 'devices', 'scans', 'events', 'settings')
+                with self._lock:
+                    expected = {name: [r[1] for r in self._connection.execute('PRAGMA table_info(' + name + ')')]
+                                for name in required}
+                tables = {row[0] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND sql NOT LIKE 'CREATE VIRTUAL%'")}
+                for name in required:
+                    if name not in tables or [r[1] for r in connection.execute('PRAGMA table_info(' + name + ')')] != expected[name]:
+                        raise ValueError('数据表与当前版本不匹配。')
+                if (connection.execute('PRAGMA integrity_check(1)').fetchone()[0] != 'ok' or
+                        connection.execute('PRAGMA foreign_key_check').fetchone() is not None):
+                    raise ValueError('数据库完整性检查未通过。')
+                counts = {table: connection.execute('SELECT COUNT(*) FROM ' + table).fetchone()[0]
+                          for table in required[:-1]}
+                return {'bytes': len(source), 'integrity': 'ok', **counts}
+            except sqlite3.DatabaseError as error:
+                raise ValueError('数据库无法读取或校验超时。') from error
+            finally:
+                connection.close()
+
     def get_device_timeline(self, network_id, device_key, limit=50, before=None):
         """Read one saved device and its retained changes; never infer missing history."""
         for identity in (network_id, device_key):

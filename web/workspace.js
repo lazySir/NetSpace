@@ -13,7 +13,7 @@ export function createWorkspace(options) {
   let replay = null, replayRequest = 0, networkId = '', pinnedNetwork = false, tab = 'devices';
   let comparisonSourceId = '', comparisonTargetId = '', comparisonResult = null, comparisonError = '', comparisonLoading = false, comparisonRequest = 0;
   let wasDemo = false;
-  let networks = [], scans = [], events = [], records = [];
+  let networks = [], scans = [], events = [];
   let unreadCount = 0, archiveError = '', monitorError = '', loadingReplay = false;
   let eventKindFilter = '', eventQuery = '', eventSearchIndex = null, eventSearchSignature = '';
   let visibleEvents = [];
@@ -30,7 +30,7 @@ export function createWorkspace(options) {
     if (!Number.isSafeInteger(revision) || revision < 0 || dataRevision === revision) return;
     dataRevision = revision; dataGeneration++; replayRequest++; replay = null; loadingReplay = false;
     resetComparison(); resetEventFilters();
-    networkId = ''; pinnedNetwork = false; networks = []; scans = []; events = []; records = []; unreadCount = 0;
+    networkId = ''; pinnedNetwork = false; networks = []; scans = []; events = []; unreadCount = 0;
     archiveError = ''; networkSignature = ''; historySignature = ''; eventSignature = ''; liveSignature = '';
     drafts.clear(); notifiedEvents.clear(); eventSearchIndex = null; eventSearchSignature = ''; visibleEvents = [];
     ui['history-scan'].replaceChildren(); ui['history-comparison-list'].replaceChildren();
@@ -287,9 +287,8 @@ export function createWorkspace(options) {
       if (changed || !draft.dirty && !draft.saving) { if (input.type === 'checkbox') input.checked = Boolean(value); else if (input.value !== value) input.value = value || ''; }
       input.disabled = readonly() || !persistent || draft.saving || !ready;
     }
-    const record = !replay && !options.isDemo() ? records.find(item => item.deviceKey === device.deviceKey && result.networkId === networkId) : null;
-    ui['profile-first-seen'].textContent = stamp(device.firstSeen || record?.firstSeen);
-    ui['profile-last-seen'].textContent = stamp(device.lastSeen || record?.lastSeen);
+    ui['profile-first-seen'].textContent = stamp(device.firstSeen);
+    ui['profile-last-seen'].textContent = stamp(device.lastSeen);
     ui['profile-save'].disabled = readonly() || !persistent || draft.saving || !ready;
     ui['profile-save'].textContent = draft.saving ? '正在保存…' : '保存档案';
     ui['profile-status'].textContent = options.isDemo() ? '演示数据不可编辑' : replay ? '历史快照不可编辑' : !persistent ? '发现完成后可保存档案' : draft.message || (draft.dirty ? '有未保存的更改' : '');
@@ -320,23 +319,21 @@ export function createWorkspace(options) {
     const expected = networkId;
     const requestedDataGeneration = dataGeneration;
     const requestedSettingsGeneration = settingsGeneration;
-    if (!expected) { scans = []; events = []; records = []; unreadCount = 0; rerender(); return; }
+    if (!expected) { scans = []; events = []; unreadCount = 0; rerender(); return; }
     const query = '?networkId=' + encodeURIComponent(expected);
     // A new selection or cleanup generation must own its archive snapshot.
     const responses = await Promise.allSettled([
       api('/api/history' + query + '&limit=50', { method: 'GET' }),
       api('/api/events' + query + '&limit=50', { method: 'GET' }),
-      api('/api/devices' + query, { method: 'GET' }),
     ]);
     if (destroyed || requestedDataGeneration !== dataGeneration || networkId !== expected) return;
-    const [history, changes, devices] = responses;
+    const [history, changes] = responses;
     const errors = responses.filter(item => item.status === 'rejected');
     archiveError = errors.length ? '本地记录暂时无法读取：' + errors[0].reason.message : '';
     if (history.status === 'fulfilled') scans = Array.isArray(history.value.scans) ? history.value.scans : [];
     if (changes.status === 'fulfilled') {
       events = Array.isArray(changes.value.events) ? changes.value.events : []; unreadCount = Number(changes.value.unreadCount || 0);
     }
-    if (devices.status === 'fulfilled') records = Array.isArray(devices.value.devices) ? devices.value.devices : [];
     rerender();
     if (requestedSettingsGeneration === settingsGeneration) maybeNotify();
   }
@@ -374,7 +371,7 @@ export function createWorkspace(options) {
       const nextNetworkId = !pinnedNetwork && liveId && networks.some(item => item.id === liveId)
         ? liveId : networks.some(item => item.id === networkId) ? networkId : networks[0]?.id || '';
       if (nextNetworkId !== networkId) {
-        networkId = nextNetworkId; resetComparison(); resetEventFilters(); scans = []; events = []; records = []; unreadCount = 0; archiveError = '';
+        networkId = nextNetworkId; resetComparison(); resetEventFilters(); scans = []; events = []; unreadCount = 0; archiveError = '';
       }
       rerender();
       await loadNetworkRecords();
@@ -415,7 +412,7 @@ export function createWorkspace(options) {
   ui['network-filter'].addEventListener('change', () => {
     networkId = ui['network-filter'].value; pinnedNetwork = true; replayRequest++; replay = null; loadingReplay = false;
     resetComparison(); resetEventFilters();
-    scans = []; events = []; records = []; unreadCount = 0; archiveError = ''; rerender(); loadNetworkRecords();
+    scans = []; events = []; unreadCount = 0; archiveError = ''; rerender(); loadNetworkRecords();
   });
   for (const id of ['history-compare-source', 'history-compare-target']) ui[id].addEventListener('change', () => {
     comparisonRequest++; comparisonLoading = false;
@@ -456,7 +453,6 @@ export function createWorkspace(options) {
       if (requestedDataGeneration !== dataGeneration) return;
       draft.values = { ...EMPTY_PROFILE, ...response.profile }; draft.dirty = false; draft.message = '已保存到本机';
       options.patchProfile(network, deviceKey, draft.values);
-      for (const record of records) if (record.deviceKey === deviceKey && networkId === network) record.profile = draft.values;
       await loadNetworkRecords();
     } catch (error) { if (requestedDataGeneration === dataGeneration) { draft.error = true; draft.message = '保存失败：' + error.message; } }
     finally { draft.saving = false; if (drafts.has(key)) rerender(); }

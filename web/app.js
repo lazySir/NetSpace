@@ -295,6 +295,8 @@ function render() {
   text('scan-button-text', stopped ? '服务已停止' : scanning ? '正在发现…' : '发现设备');
   ui['export-button'].disabled = !result;
   ui['export-csv-button'].disabled = !result || !visibleDevices.length;
+  ui['backup-check'].disabled = stopped || booting || demo;
+  if (ui['backup-check'].disabled && ui['backup-preview'].open) ui['backup-preview'].close();
   ui['backup-button'].disabled = stopped || booting || backupInProgress;
   if (!backupInProgress) ui['backup-button'].textContent = '备份本地数据';
   ui['scan-progress'].hidden = !scanning || demo || historical;
@@ -392,6 +394,35 @@ ui['export-csv-button'].addEventListener('click', () => {
   document.body.append(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast('已导出 ' + visibleDevices.length + ' 台可见设备的 CSV 表格');
 });
+let previewGeneration = 0;
+ui['backup-check'].onclick = () => {
+  ui['backup-check-status'].textContent = '';
+  ui['backup-counts'].replaceChildren();
+  ui['backup-preview'].showModal();
+};
+ui['backup-choose'].onclick = () => ui['backup-file'].click();
+ui['backup-dismiss'].onclick = () => ui['backup-preview'].close();
+ui['backup-preview'].onclose = () => { previewGeneration++; };
+ui['backup-file'].onchange = async () => {
+  const file = ui['backup-file'].files[0];
+  if (!file) return;
+  const ticket = ++previewGeneration, message = ui['backup-check-status'];
+  ui['backup-file'].value = '';
+  ui['backup-counts'].replaceChildren();
+  message.textContent = '正在检查…';
+  try {
+    if (file.size < 100 || file.size > 128 * 1024 * 1024) throw new Error('文件大小超出范围。');
+    const response = await fetch('/api/backup-preview', {method:'POST',headers:{'Content-Type':'application/vnd.sqlite3'},body:file});
+    const data = await response.json();
+    if (ticket !== previewGeneration) return;
+    if (!response.ok || data.integrity !== 'ok') throw new Error(data.error || '无法验证文件。');
+    message.textContent = '完整性检查通过 · ' + (file.size / 1024).toFixed(1) + ' KB · 未导入';
+    for (const [label, count] of [['网络',data.networks],['设备档案',data.devices],['快照',data.scans],['变化事件',data.events]]) {
+      const item=document.createElement('div'), value=document.createElement('strong');
+      value.textContent = count; item.append(label,value); ui['backup-counts'].append(item);
+    }
+  } catch (e) { if (ticket === previewGeneration) message.textContent = e.message + ' 原有数据未受影响。'; }
+};
 ui['backup-button'].addEventListener('click', async () => {
   if (stopped || booting || backupInProgress) return;
   backupInProgress = true;

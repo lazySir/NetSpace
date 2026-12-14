@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/images/netspace-banner.svg" alt="NetSpace 局域网视界" width="100%">
-  <p><b>Windows 10 / 11 · x64 · v1.25.0</b></p>
+  <p><b>Windows 10 / 11 · x64 · v1.26.0</b></p>
   <p><a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版</a>　·　<a href="https://github.com/lazySir/NetSpace/releases">所有版本</a>　·　<a href="docs/guide.md">图文手册</a></p>
 </div>
 
@@ -58,6 +58,14 @@
 <img src="docs/images/netspace-device-timeline.png" width="550" alt="虚构设备时间线，显示地址变化和再次发现">
 
 “本次未见”不能证明设备已离线。每个网络最多保留 500 份快照和 2,000 条变化事件，记录不足以推断持续在线时间。[时间线图文指南](docs/device-timeline-1.21.0.md)
+
+## 检查备份文件
+
+点击底部 **检查备份 → 选择备份文件**，选择不超过 128 MB 的 NetSpace 数据库。核对网络、档案、快照和变化事件的数量。检查在本机临时副本上进行，结束后清理副本。当前支持只读预览，不提供覆盖式恢复。
+
+![虚构工作室备份的文件完整性、表结构和记录数预览](docs/images/netspace-backup-preview.png)
+
+打开 **查看已保存设备** 时，每页只读取 50 条。点击 **加载下一页** 继续浏览。首次搜索或筛选会按页读取剩余档案，以便在本机完整检索。
 
 ## 管理本地记录
 

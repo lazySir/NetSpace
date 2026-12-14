@@ -33,7 +33,7 @@ from web_header_check import CHECKS_BY_SCHEME, check_http_headers
 from camera_check import CAMERA_PORTS, check_camera_services
 
 
-VERSION = '1.25.0'
+VERSION = '1.26.0'
 DEVICE_CHECK_FRESH_SECONDS = 300
 RESOURCE_ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
 WEB_ROOT = RESOURCE_ROOT / 'web'
@@ -828,7 +828,13 @@ class RequestHandler(BaseHTTPRequestHandler):
             elif path == '/api/devices':
                 if not network_id:
                     raise ValueError('请选择网络')
-                data = {'devices': store.get_devices(network_id)}
+                if 'after' in query or 'limit' in query:
+                    after = query.get('after', ['0'])[0]
+                    if not re.fullmatch(r'[0-9]{1,19}', after):
+                        raise ValueError('档案游标无效。')
+                    data = store.device_page(network_id, limit, int(after))
+                else:
+                    data = {'devices': store.get_devices(network_id)}
             elif path == '/api/device-timeline':
                 before = None
                 if 'before' in query:
@@ -872,12 +878,31 @@ class RequestHandler(BaseHTTPRequestHandler):
         if not self._trusted():
             return
         path = urlsplit(self.path).path
-        if path not in ('/api/scan', '/api/shutdown', '/api/profile', '/api/events/read',
+        if path not in ('/api/scan', '/api/backup-preview', '/api/shutdown', '/api/profile', '/api/events/read',
                         '/api/monitor', '/api/device-check', '/api/device-check/cancel',
                         '/api/web-header-check', '/api/web-header-check/cancel',
                         '/api/camera-check', '/api/camera-check/cancel',
                         '/api/data-cleanup'):
             self._respond(404, {'error': '接口不存在'})
+            return
+        if path == '/api/backup-preview':
+            if self.headers.get('Origin') != 'http://' + self.headers.get('Host', '').lower():
+                self._respond(403, {'error': '仅允许本机页面请求此接口'})
+                return
+            try:
+                if self.headers.get_content_type() != 'application/vnd.sqlite3':
+                    raise ValueError('请选择 NetSpace SQLite 备份文件。')
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 100 <= length <= 128 * 1024 * 1024 or urlsplit(self.path).query:
+                    raise ValueError('备份大小需在 100 B 至 128 MB 之间。')
+                body = self.rfile.read(length)
+                if len(body) != length:
+                    raise ValueError('备份文件读取不完整。')
+                self._respond(200, self.server.state.store.preview_backup(body))
+            except ValueError as error:
+                self._respond(400, {'error': str(error)})
+            except OSError:
+                self._respond(503, {'error': '无法完成备份校验，请重试。'})
             return
         try:
             length = int(self.headers.get('Content-Length', '0'))
