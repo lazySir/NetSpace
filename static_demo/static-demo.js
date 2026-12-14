@@ -116,3 +116,14 @@ try {
   motionButton.disabled = true;
   document.querySelector('#reset-view').disabled = true;
 }
+
+const previews = document.querySelectorAll('[data-preview]');
+for (const button of previews) {
+  button.addEventListener('click', () => {
+    for (const option of previews) {
+      const selected = option === button;
+      option.setAttribute('aria-pressed', String(selected));
+      document.getElementById(option.getAttribute('aria-controls')).hidden = !selected;
+    }
+  });
+}

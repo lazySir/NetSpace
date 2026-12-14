@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/images/netspace-banner.svg" alt="NetSpace 局域网视界" width="100%">
-  <p><b>Windows 10 / 11 · x64 · v1.27.0</b></p>
-  <p><a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版</a>　·　<a href="https://github.com/lazySir/NetSpace/releases">所有版本</a>　·　<a href="docs/guide.md">图文手册</a></p>
+  <p><b>Windows 10 / 11 · x64 · v2.0.0</b></p>
+  <p><a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Setup-x64.msi"><b>下载 Windows 安装版</b></a>　·　<a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">免安装 ZIP</a>　·　<a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Demo.html">离线演示</a>　·　<a href="docs/guide.md">图文手册</a></p>
 </div>
 
 # NetSpace 局域网视界
@@ -14,9 +14,33 @@
 
 ## 第一次使用
 
-1. 下载并解压 [Windows 完整包](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip)，双击 `NetSpace.exe`。不需要安装 Python。
-2. 选择 **先看虚构演示**，用鼠标拖动、缩放，点一个节点查看详情。首次打开不会自动开始发现。
-3. 返回真实网络，选好网卡后手动点击 **发现设备**。选择一条记录，填写别名和分组，点击 **保存档案**。
+| 你想怎么用 | 选择哪个文件 | 打开方式 |
+| --- | --- | --- |
+| 经常在这台电脑上使用 | [Windows 安装版](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Setup-x64.msi) | 双击 MSI，根据提示安装，再从开始菜单打开 NetSpace。仅为当前用户安装。 |
+| 解压即用，随包带图文手册 | [免安装 ZIP](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip) | 完整解压，双击 `NetSpace.exe`。两种 Windows 版本都无需另装 Python。 |
+| 先看看虚构网络 | [离线演示网页](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Demo.html) | 保存 `NetSpace-Demo.html`，用新版 Edge 或 Chrome 打开。无需启动桌面程序。 |
+
+**第一次打开桌面版**，点 **进入演示**，拖动地图、缩放或点选节点。点击 **跳过引导** 后，下次打开会直接进入工作区。需要时可在 **偏好设置** 中选择 **重看新手引导**。
+
+![首次使用引导，列出查看节点、整理分组和添加备注的步骤](docs/images/netspace-welcome.png)
+
+要记录自己的设备，点击 **返回真实网络**，选好网卡后手动点击 **发现设备**。在设备档案里填写别名和分组，再点 **保存档案**。首次启动不会自动开始发现。
+
+## 检查更新与卸载
+
+按 **Alt + 逗号**，在 **关于 NetSpace** 查看当前版本。点击 **检查更新** 才会向 GitHub 查询公开版本号。检查不上传设备档案，也不会自动下载或安装。网络暂时不可用时，可稍后重试或直接查看[版本发布页](https://github.com/lazySir/NetSpace/releases)。
+
+<img src="docs/images/netspace-updates.png" width="420" alt="偏好设置下方的版本号、检查更新、打开发布页和重看新手引导">
+
+升级前建议先备份本地数据，再从托盘退出旧版。安装版运行新版 MSI，便携版解压到新目录。两者默认共用 `%LOCALAPPDATA%\NetSpace` 下的档案和历史。程序安装到 `%LOCALAPPDATA%\NetSpace Desktop`。在 Windows 的 **设置 → 应用** 中卸载 NetSpace 会保留档案和历史。
+
+发行文件未做代码签名。请从本项目发布页下载，可用 `Get-FileHash .\NetSpace-Setup-x64.msi -Algorithm SHA256` 与同一版本的 [SHA-256 清单](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-SHA256.txt) 核对。
+
+## 试用离线网页
+
+![NetSpace 官网演示，展示 Windows 下载入口、虚构设备列表与 3D 视图](docs/images/netspace-site.png)
+
+下载的 HTML 已内置演示数据、3D 组件和两张功能截图。点 **体验 3D 演示**，搜索 `192.0.2.44` 试试。页面不读取你的网络。往下可以切换 **按房间整理设备** 和 **回看最近 30 天** 的示例截图。外部下载和手册链接需要联网。
 
 ## 窗口和托盘
 
@@ -92,7 +116,7 @@
 python app.py
 ```
 
-构建需要 .NET Framework 的 C# 编译器。首次构建会下载并校验固定版本 WebView2 SDK。以下命令在 `dist/` 生成便携版、含图文手册的 ZIP 和源码包，并进行不发现真实设备的检查。
+在 Windows x64 的 PowerShell 中构建，需要 .NET Framework 的 C# 编译器。第一次构建会下载并校验指定版本的 WebView2 SDK 和 WiX。输出目录 `dist/` 包含 MSI、便携 EXE、完整 ZIP、离线网页、源码包和校验清单。下面的打包检查不会启动真实设备发现。
 
 ```powershell
 python -m pip install pyinstaller==6.20.0
@@ -101,4 +125,4 @@ python -m unittest discover -s tests -q
 python tools/packaged_smoke.py --exe dist/NetSpace.exe --no-network --port 18766
 ```
 
-[完整图文手册与更新记录](docs/guide.md) · [第三方许可](THIRD_PARTY_NOTICES.md) · [演示站构建说明](docs/verification-static-site-2026-12-12.md)
+[完整图文手册与更新记录](docs/guide.md) · [第三方许可](THIRD_PARTY_NOTICES.md) · [发布与演示站构建说明](docs/distribution.md)

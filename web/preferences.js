@@ -1,5 +1,13 @@
 // Only translate authored labels. Device names, notes, addresses and server messages are never rewritten.
 const english = {
+  '先用虚构设备试一试':'Explore a sample network',
+  '演示只用内置数据。退出后，手动选择网卡并点击“发现设备”。':'The demo uses sample data. Exit, select an adapter and click Discover when ready.',
+  '选中节点，查看设备详情':'Select a node to see details',
+  '打开分组图，拖动设备并保存布局':'Move devices and save the 2D layout',
+  '回到真实网络后，为设备添加备注':'Add notes when back on your own network',
+  '进入演示':'Try demo','跳过引导':'Skip guide','重看新手引导':'Show quick start','关于 NetSpace':'About NetSpace',
+  '手动检查时仅向 GitHub 查询版本，不发送设备档案，也不会自动安装。':'A manual check contacts GitHub for the release version. No profiles are sent or updates installed.',
+  '检查更新':'Check for updates','打开发布页':'View releases',
   '局域网视界':'Network atlas','选择网络适配器':'Network adapter','偏好设置':'Preferences','2D 分组图':'2D layout','变化看板':'Trends',
   '你的网络，尽在视界。':'Your network at a glance','发现身边的设备，探索它们的网络关系。':'Explore devices and their connections on this computer.',
   '本机运行':'Local','演示模式':'Demo','当前为演示模式':'Demo mode','以下设备均为虚构数据，不代表当前局域网。':'Fictional devices only.',

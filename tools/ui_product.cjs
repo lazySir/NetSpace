@@ -11,16 +11,53 @@ async function run() {
   try {
     const page = await browser.newPage({ viewport: {width: 1500,height: 1130},reducedMotion:'reduce' });
     const errors = [];
+    let updateRequests = 0;
     page.on('pageerror', e=>errors.push(e.message));
     page.setDefaultTimeout(6500);
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
+      if (url.origin === base && url.pathname === '/api/updates') {
+        const req = route.request();
+        assert.equal(req.method(), 'POST');
+        assert.deepEqual(req.postDataJSON(), {confirmed:true});
+        updateRequests++;
+        if (updateRequests === 1) return route.fulfill({status:503,json:{error:'offline'}});
+        return route.fulfill({json:{current:'2.0.0',latest:'2.10.0',available:true}});
+      }
       if (url.origin !== base || route.request().method() !== 'GET' && !['/api/profile','/api/backup-preview'].includes(url.pathname)) {
         errors.push(url.pathname); return route.abort();
       }
       return route.continue();
     });
     await page.goto(base, {waitUntil:'networkidle'});
+    await page.waitForSelector('.device-row');
+    assert.equal(await page.locator('#welcome').isVisible(), false, 'existing snapshot stays unobstructed');
+    await page.route('**/api/state', async route => {
+      const response = await route.fetch();
+      const saved = await response.json();
+      await route.fulfill({json:{...saved,status:'idle',result:null}});
+    });
+    await page.reload({waitUntil:'networkidle'});
+    await page.waitForSelector('#welcome:not([hidden])');
+    assert.equal(await page.locator('#welcome').isVisible(), true, 'first idle view shows quick start');
+    await page.locator('#welcome').screenshot({path:image('welcome')});
+    await page.setViewportSize({width:320,height:850});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+    await page.click('#welcome-skip');
+    await page.reload({waitUntil:'networkidle'});
+    await page.waitForSelector('#scene-demo-button:visible');
+    assert.equal(await page.locator('#welcome').isVisible(), false);
+    await page.click('#preferences-open');
+    assert.ok(await page.locator('#preferences').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await page.click('#welcome-reopen');
+    assert.equal(await page.locator('#preferences').isVisible(),false);
+    await page.click('#welcome-demo');
+    assert.equal(await page.getAttribute('#demo-toggle','aria-checked'),'true');
+    assert.equal(await page.locator('#welcome').isVisible(),false);
+    await page.click('#leave-demo');
+    await page.setViewportSize({width:1500,height:1130});
+    await page.unroute('**/api/state');
+    await page.reload({waitUntil:'networkidle'});
     await page.locator('.device-row').filter({hasText:'Studio Tablet'}).click();
     await page.fill('#profile-alias','工作室绘图板');
     await page.fill('#profile-category','平板');
@@ -83,6 +120,7 @@ async function run() {
     await page.selectOption('#pref-theme','ocean');
     await page.selectOption('#pref-density','focus');
     await page.selectOption('#pref-language','en');
+    await page.waitForSelector('#app-version:not(:empty)');
     await page.locator('#preferences').screenshot({path:image('preferences')});
     await page.keyboard.press('Escape');
     await page.reload({waitUntil:'networkidle'});
@@ -98,7 +136,19 @@ async function run() {
     await page.selectOption('#pref-language','zh-CN');
     await page.selectOption('#pref-density','normal');
     await page.keyboard.press('Escape');
-    // Additional documentation flows.
+    await page.click('#preferences-open');
+    assert.equal(updateRequests, 0, 'no update lookup on startup, language changes or opening settings');
+    await page.waitForSelector('#app-version:not(:empty)');
+    assert.equal(await page.textContent('#app-version'), 'v2.0.0');
+    assert.equal(await page.getAttribute('#release-page','href'), 'https://github.com/lazySir/NetSpace/releases/latest');
+    await page.selectOption('#pref-theme','forest');
+    await page.locator('#preferences').screenshot({path:image('updates')});
+    await page.click('#update-check');
+    await page.waitForFunction(()=>document.getElementById('update-status').textContent.includes('无法'));
+    await page.click('#update-check');
+    await page.waitForFunction(()=>document.getElementById('update-status').textContent.includes('2.10.0'));
+    assert.equal(updateRequests,2);
+    await page.keyboard.press('Escape');
     await page.setViewportSize({width:320,height:850});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
     assert.deepEqual(errors,[]);

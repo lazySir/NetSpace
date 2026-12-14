@@ -2,6 +2,7 @@ name: Build and publish Windows release
 
 on:
   push:
+    branches: [main]
     tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
@@ -32,7 +33,15 @@ jobs:
         run: ./build.ps1 -OutputDirectory dist/release
       - name: Smoke test without network discovery
         run: python tools/packaged_smoke.py --exe dist/release/NetSpace.exe --no-network --port 18766
-      - name: Publish executable, complete Windows package, and source archive
+      - name: Test per-user installation, upgrade, downgrade rejection and uninstall
+        shell: pwsh
+        env:
+          NETSPACE_RUNNER: ${{ runner.environment }}
+        run: |
+          $version = python -c "from app import VERSION; print(VERSION)"
+          ./tools/installer_smoke.ps1 -OutputDirectory dist/release -Version $version -ExerciseInstall
+      - name: Publish installer, portable files, offline demo, source and checksums
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,7 +50,12 @@ jobs:
           if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') {
             throw 'Release tags must use the vMAJOR.MINOR.PATCH format.'
           }
+          $version = python -c "from app import VERSION; print(VERSION)"
+          if ($env:RELEASE_TAG -ne "v$version") { throw 'Application version does not match the release tag.' }
           $assets = @(
+            'dist/release/NetSpace-Setup-x64.msi',
+            'dist/release/NetSpace-Demo.html',
+            'dist/release/NetSpace-SHA256.txt',
             'dist/release/NetSpace.exe',
             'dist/release/NetSpace-Windows-x64.zip',
             'dist/release/NetSpace-Source.zip'
@@ -50,5 +64,5 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:RELEASE_TAG @assets --clobber
           } else {
-            gh release create $env:RELEASE_TAG @assets --title "NetSpace $env:RELEASE_TAG" --generate-notes
+            gh release create $env:RELEASE_TAG @assets --title "NetSpace $env:RELEASE_TAG" --verify-tag --notes-file docs/release-notes.md
           }

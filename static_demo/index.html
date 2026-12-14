@@ -4,33 +4,46 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#050907">
-  <meta name="description" content="NetSpace 纯静态虚构网络演示：不连接或读取你的网络。">
-  <title>NETSPACE // 静态网络演示</title>
+  <meta name="description" content="NetSpace 是 Windows 本地网络地图。整理设备档案，回看网络变化，也可以用虚构示例体验 3D 视图。">
+  <title>NetSpace 局域网视界 · Windows 本地网络地图</title>
   <link rel="icon" type="image/x-icon" href="./favicon.ico">
   <link rel="stylesheet" href="./assets/static-demo.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module" src="./assets/static-demo.js"></script>
 </head>
 <body>
-  <main class="shell">
+  <main id="top" class="shell">
     <header class="topbar">
-      <a class="brand" href="./"><span class="brand-mark">N</span><span>NETSPACE <i>//</i> 局域网视界</span></a>
-      <nav aria-label="项目链接"><a class="nav-link" href="https://github.com/lazySir/NetSpace">GitHub 项目</a><a class="download" href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版 <span>↓</span></a></nav>
+      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">N</span><span>NETSPACE <i>//</i> 局域网视界</span></a>
+      <nav aria-label="项目链接">
+        <a class="nav-link" href="#features">桌面功能</a>
+        <a class="nav-link" href="https://github.com/lazySir/NetSpace/blob/main/docs/guide.md">图文手册</a>
+        <a class="nav-link" href="https://github.com/lazySir/NetSpace">GitHub ↗</a>
+      </nav>
     </header>
     <section class="intro">
-      <div><p class="eyebrow"><span></span> PUBLIC DEMO // READ-ONLY SIMULATION</p><h1>把网络关系，<em>放进空间。</em></h1><p class="lede">拖动旋转场景，搜索并选择节点。所有设备与连接均为虚构示例。</p></div>
-      <aside class="safety"><strong><span>●</span> 纯静态演示</strong><p>不读取当前网络，不扫描、不连接任何设备。位置为模拟布局，连线仅作关系示意。</p></aside>
+      <div>
+        <p class="eyebrow"><span></span> WINDOWS 10 / 11　·　x64</p>
+        <h1>把家里的设备，<em>放在一张图上。</em></h1>
+        <p class="lede">给设备起个名字，按房间分组。下次打开 NetSpace，就能回看谁来过、何时换过地址。档案和历史都保存在这台电脑上。</p>
+        <div class="hero-actions">
+          <a class="download" id="get-windows" href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Setup-x64.msi">下载 Windows 安装版 <span aria-hidden="true">↓</span></a>
+          <a class="secondary" id="try-demo" href="#demo">体验 3D 演示 <span aria-hidden="true">↓</span></a>
+          <a class="portable" href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">免安装 ZIP</a>
+        </div>
+      </div>
+      <aside class="safety"><strong>虚构演示</strong><p>试着选中一台设备，或者拖动地图旋转视角。本页不读取你的网络，节点位置和连线仅供示意。</p></aside>
     </section>
-    <section class="metrics" aria-label="演示数据概览">
+    <section class="metrics" id="demo" aria-label="演示数据概览">
       <article><span>示例设备</span><strong id="device-total">—</strong></article>
       <article><span>示意连接</span><strong id="link-total">—</strong></article>
       <article><span>虚构网段</span><strong class="mono">192.0.2.0/24</strong></article>
-      <article><span>数据来源</span><strong class="source">LOCAL FIXTURE</strong></article>
+      <article><span>数据来源</span><strong class="source">内置示例</strong></article>
     </section>
     <section class="workspace">
       <aside class="devices" aria-labelledby="device-heading">
         <div class="panel-heading"><div><p class="eyebrow">NODE INDEX / 01</p><h2 id="device-heading">演示节点 <span id="visible-count"></span></h2></div><span class="live-dot">SIM</span></div>
-        <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜索名称或示例地址" autocomplete="off"></label>
+        <label class="search"><span aria-hidden="true">⌕</span><input id="search" aria-label="搜索名称或示例地址" type="search" placeholder="搜索名称或示例地址" autocomplete="off"></label>
         <ul id="device-list" aria-label="虚构设备列表"></ul>
         <p id="empty-state" class="empty" hidden>没有匹配的示例节点。</p>
         <p class="privacy">数据仅存在于本页内存。刷新即可恢复初始演示。</p>
@@ -41,8 +54,29 @@
         <div class="scene-footer"><span><i class="key-dot gateway"></i>网关</span><span><i class="key-dot self"></i>本机示例</span><span><i class="key-dot device"></i>其他示例设备</span><span class="controls-help">拖动旋转 · 滚轮缩放 · 选中节点</span><button id="reset-view" type="button">重置视角</button></div>
       </section>
     </section>
+    <section id="features" aria-labelledby="features-title">
+      <div class="feature-copy">
+        <p class="eyebrow"><span></span> WINDOWS　/　DESKTOP</p>
+        <h2 id="features-title">在桌面上整理设备</h2>
+        <div class="feature-options" role="group" aria-label="切换桌面功能截图">
+          <button data-preview="groups" type="button" aria-pressed="true" aria-controls="preview-groups">
+            <strong>按房间整理设备</strong>
+            把客厅的电视和工作室的电脑分开摆放，保存布局，导出一张高清分组图。
+          </button>
+          <button data-preview="activity" type="button" aria-pressed="false" aria-controls="preview-activity">
+            <strong>回看最近 30 天</strong>
+            从变化日历选一天，打开当天最后一份快照，查看那时的设备和分组。
+          </button>
+        </div>
+        <a class="guide-link" href="https://github.com/lazySir/NetSpace/blob/main/README.md">查看完整图文介绍 ↗</a>
+      </div>
+      <div class="feature-art">
+        <figure id="preview-groups"><img width="970" height="690" loading="lazy" alt="工作室、客厅与基础设施分组图，使用虚构设备" src="./assets/netspace-groups.png"></figure>
+        <figure id="preview-activity" hidden><img width="820" height="944" loading="lazy" alt="虚构工作室的设备趋势和变化日历" src="./assets/netspace-activity.png"></figure>
+      </div>
+    </section>
     <section class="camera-demo-card" aria-labelledby="camera-demo-heading"><div><p class="eyebrow">CAMERA CLUES // FICTIONAL PREVIEW</p><h2 id="camera-demo-heading">摄像头线索，先看懂再排查。</h2><p>了解流媒体协议线索的含义与盲区。此处仅展示固定虚构结果，真实排查需要运行 Windows 完整版。</p></div><div class="camera-demo-entry"><span class="camera-demo-badge">虚构演示 · 不检测网络</span><button id="camera-demo-open" type="button">查看摄像头排查演示 <span aria-hidden="true">↗</span></button></div></section>
-    <footer><span>NETSPACE / STATIC PREVIEW</span><span>虚构地址属于文档示例网段 · 不能用于定位真实设备</span></footer>
+    <footer><span>NETSPACE　/　仅在拥有或获准管理的网络中使用桌面版</span><a href="https://github.com/lazySir/NetSpace/releases">所有版本 ↗</a></footer>
   </main>
   <dialog id="camera-demo-dialog" class="camera-demo-dialog" aria-labelledby="camera-demo-title" aria-describedby="camera-demo-intro"><button id="camera-demo-dismiss" class="camera-demo-dismiss" type="button" aria-label="关闭摄像头排查演示">关闭 ×</button><p class="eyebrow">FIXED FICTIONAL RESULTS // 固定虚构结果</p><h2 id="camera-demo-title">摄像头线索排查演示</h2><p id="camera-demo-intro">以下不是你所在网络的结果。页面不发现设备、不发检测请求，也不连接 NetSpace 本机服务。</p><div class="camera-demo-summary"><strong>观察到 RTSP ≠ 确认偷拍</strong><p>RTSP 响应可能来自摄像头、录像机或其他流媒体设备。端口可连接，也不代表已识别协议。</p></div><ul id="camera-demo-results" class="camera-demo-results" aria-label="固定虚构流媒体结果"></ul><p class="camera-demo-boundary">本次未观察到线索，不代表没有摄像头。离线、仅用存储卡录像、4G 或隔离网络中的设备可能无法发现。真实排查也无法判断偷拍意图。</p><div class="camera-demo-actions"><button id="camera-demo-close" type="button">我了解了，关闭演示</button><a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版 ↗</a></div></dialog>
 </body>

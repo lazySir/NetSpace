@@ -102,7 +102,15 @@ internal sealed partial class Window : Form {
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
-            core.NewWindowRequested += (s, e) => e.Handled = true;
+            core.NewWindowRequested += (s, e) => {
+                e.Handled = true;
+                const string releases = "https://github.com/lazySir/NetSpace/releases/latest";
+                if (!e.IsUserInitiated || e.Uri != releases) return;
+                try { System.Diagnostics.Process.Start(releases); }
+                catch (System.ComponentModel.Win32Exception) {
+                    MessageBox.Show(this, "请在浏览器中打开 " + releases, "NetSpace");
+                }
+            };
             core.NavigationStarting += (s, e) => {
                 Uri target;
                 e.Cancel = !Uri.TryCreate(e.Uri, UriKind.Absolute, out target) ||

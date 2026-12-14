@@ -1,6 +1,7 @@
 // Verify the public static site with fictitious fixtures and local assets only.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { pathToFileURL } = require('node:url');
 const http = require('node:http');
 const path = require('node:path');
 const { chromium } = require('../.tools/qa/node_modules/playwright');
@@ -39,6 +40,11 @@ async function run() {
     page.on('pageerror', error => failures.push(error.message));
     page.on('request', request => requests.push(request.url()));
     await page.goto(base + '/NetSpace/', { waitUntil: 'networkidle' });
+    assert.equal(await page.locator('#get-windows').getAttribute('href'), 'https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Setup-x64.msi');
+    assert.ok(await page.locator('a[href$="NetSpace-Windows-x64.zip"]').count());
+    assert.ok(await page.locator('a[href$="docs/guide.md"]').count());
+    await page.click('#try-demo');
+    assert.equal(new URL(page.url()).hash, '#demo');
     assert.equal(await page.locator('#device-total').textContent(), '09');
     assert.equal(await page.locator('#link-total').textContent(), '08');
     assert.equal(await page.locator('#device-list li').count(), 9);
@@ -66,13 +72,39 @@ async function run() {
     assert.equal(requests.length, requestCount, 'camera examples make no detection requests');
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'camera-demo-open');
+    for (const view of ['activity','groups']) {
+      await page.click(`[data-preview="${view}"]`);
+      const figure = page.locator(`#preview-${view}`);
+      assert.ok(await figure.isVisible());
+      await figure.locator('img').evaluate(img => img.decode());
+    }
+    await page.evaluate(()=>window.scrollTo(0, 0));
+    await page.screenshot({path:path.join(screenshots,'netspace-site.png')});
     await page.screenshot({ path: path.join(screenshots, 'netspace-static-demo.png'), fullPage: true });
     await page.setViewportSize({ width: 320, height: 900 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '320px has no horizontal overflow');
+    await page.waitForFunction(()=>document.getElementById('scene-canvas').clientWidth===document.querySelector('canvas').clientWidth);
+    const pageBounds = await page.evaluate(() => ({
+      height: document.documentElement.scrollHeight,
+      bottom: document.querySelector('footer').getBoundingClientRect().bottom + scrollY,
+    }));
+    assert.ok(pageBounds.height <= pageBounds.bottom+5,JSON.stringify(pageBounds));
     await page.screenshot({ path: path.join(screenshots, 'netspace-static-demo-320.png'), fullPage: true });
     assert.equal(requests.every(url => url.startsWith(base + '/')), true, 'all loaded resources stay same-origin');
+    const offlinePath = path.join(root, 'NetSpace-Demo.html');
+    assert.match(fs.readFileSync(offlinePath, 'utf8'), /Permission is hereby granted/);
+    const offline = await browser.newPage({viewport:{width:1100,height:820}, reducedMotion:'reduce'});
+    offline.on('pageerror', error => failures.push(error.message));
+    await offline.route(/^https?:/, route => {failures.push(route.request().url()); return route.abort();});
+    await offline.goto(pathToFileURL(offlinePath).href, {waitUntil:'load'});
+    await offline.waitForSelector('#scene-canvas canvas',{timeout:10000});
+    await offline.fill('#search','192.0.2.44');
+    assert.equal(await offline.locator('#device-list li').count(),1);
+    await offline.click('[data-preview="activity"]');
+    await offline.locator('#preview-activity img').evaluate(img => img.decode());
+    await offline.close();
     assert.deepEqual(failures, []);
-    console.log(JSON.stringify({ result: 'PASS', checks: ['synthetic devices and links', 'three-dimensional scene', 'search and selection', 'motion and reset controls', 'fixed camera examples', '320px layout', 'no API or external requests'], loadedResources: requests.map(url => new URL(url).pathname) }));
+    console.log(JSON.stringify({ result: 'PASS', checks: ['download links', 'feature previews', 'offline file', 'synthetic devices and links', 'three-dimensional scene', 'search and selection', 'motion and reset controls', 'fixed camera examples', '320px layout', 'no API or external requests'], loadedResources: requests.map(url => new URL(url).pathname) }));
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

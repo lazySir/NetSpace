@@ -1,5 +1,6 @@
 """Exercise a built Windows executable with no Python installation on PATH."""
 import argparse
+import hashlib
 from collections import Counter
 import json
 import os
@@ -25,6 +26,16 @@ def main():
         archive_names = set(archive.namelist())
         assert 'FUSE-LICENSE.txt' in archive_names, 'Windows distribution must include the vendored Fuse.js license'
         assert 'THIRD_PARTY_NOTICES.md' in archive_names, 'Windows distribution must include third-party notices'
+        for entry in ('NetSpace-Demo.html', 'docs/guide.md', 'docs/images/netspace-welcome.png', 'docs/images/netspace-updates.png'):
+            assert entry in archive_names, 'Missing offline content: ' + entry
+        assert archive.read('NetSpace.exe') == Path(args.exe).read_bytes()
+    checksums = (distribution.parent / 'NetSpace-SHA256.txt').read_text('ascii').splitlines()
+    expected = {'NetSpace-Setup-x64.msi', 'NetSpace.exe', 'NetSpace-Windows-x64.zip', 'NetSpace-Source.zip', 'NetSpace-Demo.html'}
+    for line in checksums:
+        digest, name = line.split('  ')
+        expected.remove(name)
+        assert digest == hashlib.sha256((distribution.parent / name).read_bytes()).hexdigest(), name
+    assert not expected, 'Missing checksums: ' + str(expected)
     executable = str(Path(args.exe).resolve())
     base = 'http://127.0.0.1:{}'.format(args.port)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -70,7 +81,7 @@ def main():
                                 creationflags=subprocess.CREATE_NO_WINDOW)
 
     process = launch()
-    checks = []
+    checks = ['offline guide and demo', 'five release checksums']
 
     def wait_start():
         deadline = time.monotonic() + 25
@@ -79,7 +90,7 @@ def main():
                 raise RuntimeError('Packaged application exited before startup')
             try:
                 health = request('/api/health', timeout=1)
-                assert health == {'app': 'NetSpace', 'version': '1.27.0'}
+                assert health == {'app': 'NetSpace', 'version': '2.0.0'}
                 break
             except Exception:
                 if time.monotonic() > deadline:
@@ -100,7 +111,7 @@ def main():
     try:
         wait_start()
         checks.append('bundled runtime without Python on PATH')
-        for resource in ('/', '/app.js', '/activity.js', '/layout.js', '/preferences.js', '/api.js', '/device-check.js', '/device-check-report.js', '/web-header-check.js', '/camera-check.js', '/device-timeline.js', '/data-cleanup.js', '/device-archive.js', '/archive-search.js', '/workspace.js', '/csv.js', '/identity.js', '/scene.js', '/style.css',
+        for resource in ('/', '/app.js', '/activity.js', '/layout.js', '/preferences.js', '/welcome.js', '/api.js', '/device-check.js', '/device-check-report.js', '/web-header-check.js', '/camera-check.js', '/device-timeline.js', '/data-cleanup.js', '/device-archive.js', '/archive-search.js', '/workspace.js', '/csv.js', '/identity.js', '/scene.js', '/style.css',
                          '/vendor/three.module.js', '/vendor/three.core.js', '/vendor/OrbitControls.js', '/vendor/fuse.min.js'):
             bundled = request(resource)
             assert len(bundled) > 100, resource

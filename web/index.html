@@ -56,6 +56,22 @@
         <div class="workspace-tools"><button type="button" id="preferences-open" class="compact-button" aria-keyshortcuts="Alt+,">偏好设置</button><button id="layout-open" class="compact-button" disabled>2D 分组图</button><button id="activity-open" class="compact-button" disabled>变化看板</button><span class="local-badge"><span class="status-dot"></span>本机运行</span><button class="demo-switch" id="demo-toggle" type="button" role="switch" aria-checked="false"><span>演示模式</span><span class="switch-track" aria-hidden="true"><span></span></span></button></div>
       </section>
 
+      <section id="welcome" tabindex="-1" aria-labelledby="welcome-title" hidden>
+        <div class="welcome-copy">
+          <div class="eyebrow">NETSPACE　/　QUICK START</div>
+          <h2 id="welcome-title">先用虚构设备试一试</h2>
+          <p>演示只用内置数据。退出后，手动选择网卡并点击“发现设备”。</p>
+        </div>
+        <ol>
+          <li><span>选中节点，查看设备详情</span></li>
+          <li><span>打开分组图，拖动设备并保存布局</span></li>
+          <li><span>回到真实网络后，为设备添加备注</span></li>
+        </ol>
+        <div class="welcome-actions">
+          <button id="welcome-demo" type="button" class="button button-primary">进入演示 <span aria-hidden="true">→</span></button>
+          <button id="welcome-skip" type="button" class="text-button">跳过引导</button>
+        </div>
+      </section>
       <div class="demo-banner" id="demo-banner" hidden><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p><strong>当前为演示模式</strong><span>以下设备均为虚构数据，不代表当前局域网。</span></p><button id="leave-demo" class="text-button">返回真实网络 <span aria-hidden="true">→</span></button></div>
       <div class="replay-banner" id="replay-banner" hidden><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p><strong>正在回看历史快照</strong><span id="replay-description"></span></p><button id="return-current" class="text-button">返回当前网络 →</button></div>
       <section class="monitor-toolbar" aria-label="定时发现与提醒">
@@ -252,6 +268,16 @@
     <h3>键盘快捷键</h3>
     <dl class="pref-keys"><dt>搜索设备</dt><dd><kbd>/</kbd></dd><dt>打开偏好设置</dt><dd><kbd>Alt</kbd> + <kbd>,</kbd></dd><dt>切换动态效果</dt><dd><kbd>Alt</kbd> + <kbd>M</kbd></dd><dt>重置视角</dt><dd><kbd>Alt</kbd> + <kbd>R</kbd></dd></dl>
     <p id="preferences-state" role="status"></p>
+    <section class="pref-release" aria-labelledby="release-heading">
+      <h3 id="release-heading">关于 NetSpace <span id="app-version"></span></h3>
+      <button id="welcome-reopen" type="button" class="text-button">重看新手引导</button>
+      <p>手动检查时仅向 GitHub 查询版本，不发送设备档案，也不会自动安装。</p>
+      <div class="release-actions">
+        <button id="update-check" type="button" class="compact-button">检查更新</button>
+        <a id="release-page" target="_blank" rel="noreferrer noopener" href="https://github.com/lazySir/NetSpace/releases/latest">打开发布页 <span aria-hidden="true">↗</span></a>
+      </div>
+      <p id="update-status" role="status"></p>
+    </section>
   </dialog>
 </body>
 </html>

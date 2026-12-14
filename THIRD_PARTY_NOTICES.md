@@ -29,3 +29,7 @@ The standalone executable is generated using PyInstaller, distributed under GPL 
 ## Microsoft Edge WebView2 SDK 1.0.3351.48
 
 The x64 Windows build distributes the Core and WinForms managed assemblies and the native x64 WebView2 loader from https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3351.48. The SDK license and notices are included as `WEBVIEW2-LICENSE.txt` and `WEBVIEW2-NOTICE.txt`. The WebView2 Runtime is supplied separately by the operating environment.
+
+## WiX Toolset 3.14.1
+
+The MSI uses the standard WiX UI resources. Copyright (c) .NET Foundation and contributors. The installer includes `WIX-LICENSE.txt` (Microsoft Reciprocal License). The build tools are not installed with NetSpace. [Source and UI resources](https://github.com/wixtoolset/wix3/tree/wix3141rtm/src/ext/UIExtension).

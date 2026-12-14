@@ -259,10 +259,29 @@ class LocalServerTests(unittest.TestCase):
         self.assertEqual(terminal['runId'], started['runId'])
         self.assertEqual(len(self.check_calls), 1)
 
+    def test_release_check_is_manual_and_accepts_only_confirmation(self):
+        with mock.patch.object(self.app, 'check_release') as check:
+            origin = {'Origin': self.base}
+            path = '/api/updates'
+            self.request('/api/health')
+            self.assertEqual(self.request(path)[0], 404)
+            self.assertEqual(self.request(path, {'confirmed': True})[0], 403)
+            for body in [{}, {'confirmed': 1}, {'confirmed': False}, {'confirmed': True, 'url': 'x'}]:
+                self.assertEqual(self.request(path, body, origin)[0], 400)
+            self.assertEqual(self.request(path+'?x=1', {'confirmed': True}, origin)[0], 400)
+            check.assert_not_called()
+            check.return_value = {'current': '2.0.0', 'latest': '2.0.1', 'available': True}
+            self.assertEqual(self.request(path, {'confirmed': True}, origin), (200, check.return_value))
+            check.assert_called_once_with(self.app.VERSION)
+            check.side_effect = self.app.UpdateUnavailable('private details')
+            status, response = self.request(path, {'confirmed': True}, origin)
+            self.assertEqual(status, 503)
+            self.assertNotIn('private', response['error'])
+
     def test_interfaces_and_initial_state(self):
         status, health = self.request('/api/health')
         self.assertEqual(status, 200)
-        self.assertEqual(health['version'], '1.27.0')
+        self.assertEqual(health['version'], '2.0.0')
         status, body = self.request('/api/interfaces')
         self.assertEqual(status, 200)
         self.assertEqual(body['interfaces'][0]['id'], '7')

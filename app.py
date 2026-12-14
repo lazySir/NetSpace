@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 from desktop import open_ui, close_ui, restore_window
+from updates import check_release, UpdateUnavailable
 from monitoring import MonitorController
 from network_store import NetworkStore
 from device_check import SERVICES, probe_tcp_port
@@ -33,7 +34,7 @@ from web_header_check import CHECKS_BY_SCHEME, check_http_headers
 from camera_check import CAMERA_PORTS, check_camera_services
 
 
-VERSION = '1.27.0'
+VERSION = '2.0.0'
 DEVICE_CHECK_FRESH_SECONDS = 300
 RESOURCE_ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
 WEB_ROOT = RESOURCE_ROOT / 'web'
@@ -878,7 +879,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         if not self._trusted():
             return
         path = urlsplit(self.path).path
-        if path not in ('/api/scan', '/api/backup-preview', '/api/shutdown', '/api/profile', '/api/events/read',
+        if path not in ('/api/scan', '/api/updates', '/api/backup-preview', '/api/shutdown', '/api/profile', '/api/events/read',
                         '/api/monitor', '/api/device-check', '/api/device-check/cancel',
                         '/api/web-header-check', '/api/web-header-check/cancel',
                         '/api/camera-check', '/api/camera-check/cancel',
@@ -923,6 +924,17 @@ class RequestHandler(BaseHTTPRequestHandler):
                 raise ValueError('请求格式错误')
         except (ValueError, UnicodeDecodeError) as error:
             self._respond(400, {'error': str(error)})
+            return
+        if path == '/api/updates':
+            if self.headers.get('Origin') != 'http://' + self.headers.get('Host', '').lower():
+                self._respond(403, {'error': '请在本机偏好设置中检查更新。'})
+            elif urlsplit(self.path).query or set(data) != {'confirmed'} or data['confirmed'] is not True:
+                self._respond(400, {'error': '请点击检查更新。'})
+            else:
+                try:
+                    self._respond(200, check_release(VERSION))
+                except UpdateUnavailable:
+                    self._respond(503, {'error': '暂时无法获取版本信息，请稍后重试或查看发布页。'})
             return
         if path == '/api/shutdown':
             self.server.state.stopping.set()
