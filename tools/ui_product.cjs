@@ -78,6 +78,26 @@ async function run() {
     await page.locator('#layout').screenshot({path:image('groups')});
     await page.click('#layout-reset');
     await page.click('#layout-close');
+    await page.keyboard.press('Alt+,');
+    await page.waitForSelector('#preferences[open]');
+    await page.selectOption('#pref-theme','ocean');
+    await page.selectOption('#pref-density','focus');
+    await page.selectOption('#pref-language','en');
+    await page.locator('#preferences').screenshot({path:image('preferences')});
+    await page.keyboard.press('Escape');
+    await page.reload({waitUntil:'networkidle'});
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'ocean');
+    assert.equal(await page.locator('html').getAttribute('data-density'),'focus');
+    assert.equal(await page.locator('#tab-devices').textContent(),'Devices');
+    await page.keyboard.press('/');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'device-search');
+    await page.keyboard.type('a');
+    assert.equal(await page.inputValue('#device-search'),'a');
+    await page.fill('#device-search','');
+    await page.click('#preferences-open');
+    await page.selectOption('#pref-language','zh-CN');
+    await page.selectOption('#pref-density','normal');
+    await page.keyboard.press('Escape');
     // Additional documentation flows.
     await page.setViewportSize({width:320,height:850});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);

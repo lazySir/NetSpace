@@ -1,3 +1,4 @@
+import { createPreferences } from '/preferences.js';
 import { createLayout } from '/layout.js';
 import { createActivity } from '/activity.js';
 import { createWorkspace } from '/workspace.js';
@@ -12,6 +13,7 @@ import { createApi } from '/api.js';
 const api = createApi();
 const $ = (id) => document.getElementById(id);
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map((element) => [element.id, element]));
+const preferences = createPreferences(ui);
 const kindNames = { self: '本机', gateway: '默认网关', device: '网络设备' };
 const statusNames = { online: '已确认在线', resolved: '已解析 · 在线状态未确认', cached: '缓存记录 · 在线状态未确认', unverified: '待确认' };
 const evidenceNames = { self: '本机适配器', 'local-interface': '本机适配器', interface: '本机适配器', arp: 'ARP 地址解析', 'arp-response': 'ARP 地址解析', SendARP: 'ARP 地址解析', 'send-arp': 'ARP 地址解析', 'arp-cache': '系统邻居缓存', 'neighbor-cache': '系统邻居缓存', neighbor: '系统邻居记录', gateway: '默认网关配置', 'gateway-config': '默认网关配置', 'default-gateway': '默认网关配置', icmp: 'ICMP 响应', demo: '虚构演示数据' };
@@ -339,6 +341,7 @@ function render() {
   deviceArchive?.observe(realState);
   activity?.sync();
   layout?.sync();
+  preferences.refresh();
   if (deviceCheck?.busy || webHeaderCheck?.busy || cameraCheck?.busy) ui['monitor-toggle'].disabled = true;
 }
 
@@ -367,6 +370,7 @@ function updateRotate() {
   const label = autoRotate ? '暂停动态效果' : '开启动态效果';
   ui['rotate-button'].setAttribute('aria-label', label); ui['rotate-button'].title = label;
   text('scene-motion-status', autoRotate ? '动态视图' : '静止省电');
+  preferences.refresh();
   ui['scene-motion-status'].title = autoRotate ? '自动旋转和节点动画已开启' : '静止时暂停三维绘制；拖动、缩放和选择仍然可用';
 }
 reducedMotion.addEventListener('change', (event) => { if (event.matches) { autoRotate = false; updateRotate(); } });

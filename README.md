@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/images/netspace-banner.svg" alt="NetSpace 局域网视界" width="100%">
-  <p><b>Windows 10 / 11 · x64 · v1.26.0</b></p>
+  <p><b>Windows 10 / 11 · x64 · v1.27.0</b></p>
   <p><a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">下载 Windows 完整版</a>　·　<a href="https://github.com/lazySir/NetSpace/releases">所有版本</a>　·　<a href="docs/guide.md">图文手册</a></p>
 </div>
 
@@ -66,6 +66,14 @@
 ![虚构工作室备份的文件完整性、表结构和记录数预览](docs/images/netspace-backup-preview.png)
 
 打开 **查看已保存设备** 时，每页只读取 50 条。点击 **加载下一页** 继续浏览。首次搜索或筛选会按页读取剩余档案，以便在本机完整检索。
+
+## 设置工作区
+
+用 **Alt + 逗号** 打开偏好设置，可选松林绿、深海蓝或琥珀色。专注布局会收起顶部统计卡片，保留运行状态。主题、布局和主界面语言保存在当前浏览器或桌面窗口的数据目录中。英文覆盖常用导航和基础操作，详细提示和部分弹窗仍为中文。
+
+<img src="docs/images/netspace-preferences.png" width="460" alt="深海蓝主题中的语言、布局和快捷键设置">
+
+按 `/` 搜索设备，`Alt + M` 切换动态效果，`Alt + R` 重置视角。编辑文字或打开弹窗时不会触发这些快捷键。
 
 ## 管理本地记录
 
