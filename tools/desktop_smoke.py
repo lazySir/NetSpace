@@ -24,7 +24,7 @@ def main():
                            store=NetworkStore(str(Path(data) / 'test.db'))) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
-                with subprocess.Popen([str(output / 'NetSpace.Window.exe'), str(server.server_port)],
+                with subprocess.Popen([str(output / 'NetSpace.Window.exe'), str(server.server_port), str(ROOT / 'app.py')],
                                       stdin=subprocess.PIPE, cwd=str(output)) as window:
                     try:
                         code = window.wait(timeout=35)
@@ -33,6 +33,8 @@ def main():
                         raise
                 summary = log.read_text() if log.exists() else 'No smoke result'
                 print(code, summary)
+                if (output / 'display.json').exists():
+                    print((output / 'display.json').read_text())
                 assert code == 0 and summary.startswith('PASSED')
             finally:
                 server.shutdown()

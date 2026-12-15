@@ -19,7 +19,7 @@ try {
     }
 } finally { $zip.Dispose() }
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-$options = @('/nologo','/target:winexe','/platform:x64','/optimize+', '/codepage:65001',"/win32icon:$PSScriptRoot\..\assets\netspace.ico", "/out:$Output\NetSpace.Window.exe", "/reference:$Output\Microsoft.Web.WebView2.Core.dll", "/reference:$Output\Microsoft.Web.WebView2.WinForms.dll", '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', "$PSScriptRoot\desktop\Window.cs")
+$options = @('/nologo','/target:winexe','/platform:x64','/optimize+', '/codepage:65001',"/win32manifest:$PSScriptRoot\desktop\Window.manifest", "/win32icon:$PSScriptRoot\..\assets\netspace.ico", "/out:$Output\NetSpace.Window.exe", "/reference:$Output\Microsoft.Web.WebView2.Core.dll", "/reference:$Output\Microsoft.Web.WebView2.WinForms.dll", '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', "$PSScriptRoot\desktop\Window.cs")
 if ($TestMode) { $options = @('/define:QA') + $options + @("$PSScriptRoot\desktop\Smoke.cs") }
 & $compiler @options
 if ($LASTEXITCODE -ne 0) { throw 'Failed to compile NetSpace window.' }

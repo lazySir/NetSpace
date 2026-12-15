@@ -3,6 +3,7 @@ import ctypes
 import logging
 import os
 import subprocess
+import sys
 import threading
 import webbrowser
 
@@ -31,7 +32,11 @@ def open_ui(mode, root, port, server):
     host = root / 'desktop' / 'NetSpace.Window.exe'
     if mode == 'desktop' and host.is_file():
         try:
-            process = subprocess.Popen([str(host), str(port)], cwd=str(host.parent), stdin=subprocess.PIPE)
+            # The bundled window runs from a temporary directory. Reveal the actual
+            # application selected by the user, never the extracted WebView2 host.
+            program = sys.executable if getattr(sys, 'frozen', False) else str(root / 'app.py')
+            process = subprocess.Popen([str(host), str(port), os.path.abspath(program)],
+                                       cwd=str(host.parent), stdin=subprocess.PIPE)
         except OSError:
             logging.getLogger('netspace').warning('Desktop host unavailable. Opening the browser.')
         else:

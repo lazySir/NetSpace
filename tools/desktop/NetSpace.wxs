@@ -11,11 +11,27 @@
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/lazySir/NetSpace" />
     <Property Id="ARPURLUPDATEINFO" Value="https://github.com/lazySir/NetSpace/releases/latest" />
     <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- Explicit choices (including 0) override previous settings, also during a quiet upgrade. -->
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="SAVEDFOLDER" Secure="yes">
+      <RegistrySearch Id="ReadFolder" Root="HKCU" Key="Software\lazySir\NetSpace\Setup" Name="InstallFolder" Type="raw" Win64="yes" />
+    </Property>
+    <Property Id="SAVEDSHORTCUT" Secure="yes">
+      <RegistrySearch Id="ReadShortcut" Root="HKCU" Key="Software\lazySir\NetSpace\Setup" Name="DesktopShortcut" Type="raw" Win64="yes" />
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Value="[SAVEDFOLDER]" Before="CostInitialize" Sequence="both">SAVEDFOLDER AND NOT INSTALLFOLDER</SetProperty>
+    <SetProperty Id="DESKTOPSHORTCUT" Value="1" Before="CostInitialize" Sequence="both">NOT DESKTOPSHORTCUT AND SAVEDSHORTCUT = "1"</SetProperty>
+    <SetProperty Id="DesktopChoice" Value="1" After="CostFinalize" Sequence="ui">DESKTOPSHORTCUT = "1"</SetProperty>
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" Sequence="execute" />
+    <CustomAction Id="ShowProgram" Directory="WindowsFolder" ExeCommand='&quot;[WindowsFolder]explorer.exe&quot; /select,&quot;[#NetSpaceExe]&quot;' Return="asyncNoWait" Execute="immediate" />
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="LocalAppDataFolder">
         <Directory Id="INSTALLFOLDER" Name="NetSpace Desktop">
           <Component Id="Application" Guid="980DB9FB-6662-4F31-BCDD-8C758C8149FD" Win64="yes">
             <RegistryValue Root="HKCU" Key="Software\lazySir\NetSpace\Setup" Name="Version" Type="string" Value="[ProductVersion]" KeyPath="yes" />
+            <RegistryValue Root="HKCU" Key="Software\lazySir\NetSpace\Setup" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" />
+            <RegistryValue Root="HKCU" Key="Software\lazySir\NetSpace\Setup" Name="DesktopShortcut" Type="string" Value="[DESKTOPSHORTCUT]" />
             <File Id="NetSpaceExe" Source="$(var.Bundle)\NetSpace.exe" />
             <File Id="Demo" Source="$(var.Bundle)\NetSpace-Demo.html" />
             <File Id="Notices" Source="$(var.Bundle)\THIRD_PARTY_NOTICES.md" />
@@ -31,11 +47,23 @@
           </Component>
         </Directory>
       </Directory>
+      <Directory Id="WindowsFolder" />
       <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopShortcut" Guid="E9BCDB36-E63D-4C2D-91D4-4E42BB056877" Win64="yes">
+          <Condition>DESKTOPSHORTCUT = "1"</Condition>
+          <RegistryValue Root="HKCU" Key="Software\lazySir\NetSpace\Setup" Name="DesktopLink" Type="integer" Value="1" KeyPath="yes" />
+          <Shortcut Id="DesktopLink" Name="NetSpace" Target="[INSTALLFOLDER]NetSpace.exe" WorkingDirectory="INSTALLFOLDER"
+                    Icon="NetSpace.ico" Description="NetSpace 局域网视界" />
+        </Component>
+      </Directory>
     </Directory>
     <Feature Id="Main" Title="NetSpace" Level="1">
       <ComponentRef Id="Application" />
+      <ComponentRef Id="DesktopShortcut" />
     </Feature>
+    <Binary Id="AppLogo" SourceFile="$(var.IconFile)" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
     <UI>
       <UIRef Id="WixUI_Common" />
       <TextStyle Id="WixUI_Font_Normal" FaceName="Microsoft YaHei UI" Size="9" />
@@ -50,14 +78,106 @@
       <DialogRef Id="ProgressDlg" />
       <DialogRef Id="ResumeDlg" />
       <DialogRef Id="UserExit" />
-      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
-      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg">NOT Installed</Publish>
+      <DialogRef Id="BrowseDlg" />
+      <DialogRef Id="InvalidDirDlg" />
+      <TextStyle Id="Heading" FaceName="Microsoft YaHei UI" Size="13" Bold="yes" />
+      <Publish Dialog="BrowseDlg" Control="OK" Event="DoAction" Value="WixUIValidatePath" Order="3">1</Publish>
+      <Publish Dialog="BrowseDlg" Control="OK" Event="SpawnDialog" Value="InvalidDirDlg" Order="4">WIXUI_INSTALLDIR_VALID &lt;&gt; "1"</Publish>
+      <Dialog Id="SetupOptions" Width="370" Height="270" Title="NetSpace 安装向导">
+        <Control Id="Location" Type="PathEdit" X="20" Y="81" Width="266" Height="19" Property="WIXUI_INSTALLDIR" Indirect="yes" />
+        <Control Id="Browse" Type="PushButton" X="292" Y="81" Width="58" Height="19" Text="浏览(&amp;B)...">
+          <Publish Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+          <Publish Event="SpawnDialog" Value="BrowseDlg" Order="2">1</Publish>
+        </Control>
+        <Control Id="Desktop" Type="CheckBox" X="20" Y="150" Width="330" Height="18" Property="DesktopChoice" CheckBoxValue="1" Text="在桌面创建 NetSpace 快捷方式(&amp;D)" />
+        <Control Id="Next" Type="PushButton" X="222" Y="242" Width="62" Height="19" Default="yes" Text="下一步(&amp;N) &gt;">
+          <Publish Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+          <Publish Event="DoAction" Value="WixUIValidatePath" Order="2">1</Publish>
+          <Publish Event="SpawnDialog" Value="InvalidDirDlg" Order="3">WIXUI_INSTALLDIR_VALID &lt;&gt; "1"</Publish>
+          <Publish Property="DESKTOPSHORTCUT" Value="1" Order="4">DesktopChoice</Publish>
+          <Publish Property="DESKTOPSHORTCUT" Value="0" Order="5">NOT DesktopChoice</Publish>
+          <Publish Event="NewDialog" Value="SetupReview" Order="6">WIXUI_INSTALLDIR_VALID = "1"</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="292" Y="242" Width="58" Height="19" Cancel="yes" Text="取消">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+        <Control Id="Logo" Type="Icon" X="19" Y="10" Width="30" Height="30" IconSize="32" FixedSize="yes" Text="AppLogo" />
+        <Control Id="Title" Type="Text" X="53" Y="8" Width="296" Height="20" Text="{\Heading}安装 NetSpace" />
+        <Control Id="Subtitle" Type="Text" X="54" Y="30" Width="296" Height="16" Text="版本 [ProductVersion]   /   仅为当前用户安装" />
+        <Control Id="Rule" Type="Line" X="0" Y="50" Width="370" Height="0" />
+        <Control Id="FolderTitle" Type="Text" X="20" Y="62" Width="330" Height="15" Text="{\WixUI_Font_Title}安装位置" />
+        <Control Id="FolderHelp" Type="Text" X="20" Y="106" Width="330" Height="25" Text="可直接编辑路径，或浏览并新建一个你有权限写入的本地文件夹。" />
+        <Control Id="LinksTitle" Type="Text" X="20" Y="132" Width="330" Height="15" Text="{\WixUI_Font_Title}快捷方式" />
+        <Control Id="LinksHelp" Type="Text" X="20" Y="172" Width="330" Height="22" Text="无论是否勾选，都可以从开始菜单打开 NetSpace。" />
+        <Control Id="Hint" Type="Text" X="20" Y="204" Width="330" Height="25" Text="设备档案和历史记录单独保存，更改安装位置不会移动这些数据。" />
+        <Control Id="Bottom" Type="Line" X="0" Y="234" Width="370" Height="0" />
+      </Dialog>
+      <Dialog Id="SetupReview" Width="370" Height="270" Title="NetSpace 安装向导" TrackDiskSpace="yes">
+        <Control Id="Install" Type="PushButton" X="222" Y="242" Width="62" Height="19" Default="yes" Text="安装(&amp;I)">
+          <Publish Event="EndDialog" Value="Return">OutOfDiskSpace &lt;&gt; 1</Publish>
+          <Publish Event="SpawnDialog" Value="OutOfDiskDlg">OutOfDiskSpace = 1</Publish>
+        </Control>
+        <Control Id="Back" Type="PushButton" X="152" Y="242" Width="62" Height="19" Text="&lt; 上一步(&amp;P)">
+          <Publish Event="NewDialog" Value="SetupOptions">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="292" Y="242" Width="58" Height="19" Cancel="yes" Text="取消">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+        <Control Id="Title" Type="Text" X="20" Y="15" Width="330" Height="25" Text="{\Heading}确认安装设置" />
+        <Control Id="Rule" Type="Line" X="0" Y="50" Width="370" Height="0" />
+        <Control Id="FolderTitle" Type="Text" X="20" Y="62" Width="330" Height="15" Text="{\WixUI_Font_Title}程序将安装到" />
+        <Control Id="Location" Type="Text" X="20" Y="83" Width="330" Height="70" NoPrefix="yes" Text="[INSTALLFOLDER]" />
+        <Control Id="LinksTitle" Type="Text" X="20" Y="155" Width="330" Height="15" Text="{\WixUI_Font_Title}快捷方式" />
+        <Control Id="Both" Type="Text" X="20" Y="174" Width="330" Height="18" Hidden="yes" Text="开始菜单和桌面">
+          <Condition Action="show">DesktopChoice</Condition>
+        </Control>
+        <Control Id="Menu" Type="Text" X="20" Y="174" Width="330" Height="18" Hidden="yes" Text="仅开始菜单">
+          <Condition Action="show">NOT DesktopChoice</Condition>
+        </Control>
+        <Control Id="Hint" Type="Text" X="20" Y="204" Width="330" Height="25" Text="如果 NetSpace 正在运行，请先从托盘退出，再点击安装。" />
+        <Control Id="Bottom" Type="Line" X="0" Y="234" Width="370" Height="0" />
+      </Dialog>
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2">Installed</Publish>
       <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
       <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
       <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
       <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg">1</Publish>
-      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
+      <Dialog Id="SetupComplete" Width="370" Height="270" Title="NetSpace 安装向导">
+        <Control Id="Finish" Type="PushButton" X="292" Y="242" Width="58" Height="19" Default="yes" Cancel="yes" Text="完成(&amp;F)">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="OpenFolder" Type="PushButton" X="20" Y="158" Width="108" Height="20" Text="打开程序目录(&amp;O)">
+          <Condition Action="hide">WixUI_InstallMode = "Remove" OR REMOVE = "ALL"</Condition>
+          <Publish Event="DoAction" Value="ShowProgram">WixUI_InstallMode &lt;&gt; "Remove" AND REMOVE &lt;&gt; "ALL"</Publish>
+        </Control>
+        <Control Id="Title" Type="Text" X="20" Y="15" Width="330" Height="25" Text="{\Heading}NetSpace 已安装">
+          <Condition Action="hide">WixUI_InstallMode = "Remove" OR REMOVE = "ALL"</Condition>
+        </Control>
+        <Control Id="Rule" Type="Line" X="0" Y="50" Width="370" Height="0" />
+        <Control Id="FolderTitle" Type="Text" X="20" Y="62" Width="330" Height="15" Text="{\WixUI_Font_Title}程序位置">
+          <Condition Action="hide">WixUI_InstallMode = "Remove" OR REMOVE = "ALL"</Condition>
+        </Control>
+        <Control Id="Location" Type="Text" X="20" Y="83" Width="330" Height="70" NoPrefix="yes" Text="[INSTALLFOLDER]NetSpace.exe">
+          <Condition Action="hide">WixUI_InstallMode = "Remove" OR REMOVE = "ALL"</Condition>
+        </Control>
+        <Control Id="Hint" Type="Text" X="20" Y="195" Width="330" Height="30" Text="从开始菜单搜索 NetSpace 即可打开。运行后，右键托盘图标也能打开程序目录。">
+          <Condition Action="hide">WixUI_InstallMode = "Remove" OR REMOVE = "ALL"</Condition>
+        </Control>
+        <Control Id="Removed" Type="Text" X="20" Y="15" Width="330" Height="25" Hidden="yes" Text="{\Heading}NetSpace 已卸载">
+          <Condition Action="show">WixUI_InstallMode = "Remove" OR REMOVE = "ALL"</Condition>
+        </Control>
+        <Control Id="KeptData" Type="Text" X="20" Y="62" Width="330" Height="55" Hidden="yes" Text="设备档案和历史记录仍保留在这台电脑上。">
+          <Condition Action="show">WixUI_InstallMode = "Remove" OR REMOVE = "ALL"</Condition>
+        </Control>
+        <Control Id="Bottom" Type="Line" X="0" Y="234" Width="370" Height="0" />
+      </Dialog>
+      <InstallUISequence>
+        <Show Dialog="SetupOptions" Before="ProgressDlg">NOT Installed</Show>
+        <Show Dialog="SetupComplete" OnExit="success" />
+      </InstallUISequence>
+      <AdminUISequence>
+        <Show Dialog="SetupComplete" OnExit="success" />
+      </AdminUISequence>
     </UI>
   </Product>
 </Wix>

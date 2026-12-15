@@ -39,6 +39,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'Offline packaging checks failed.' }
           python -m unittest discover -s tests -p test_updates.py -q
           if ($LASTEXITCODE) { throw 'Manual update checks failed.' }
+          python -m unittest discover -s tests -p test_desktop.py -q
+          if ($LASTEXITCODE) { throw 'Desktop launch checks failed.' }
           node tools/test_brief.cjs
       - name: Install pinned packager
         run: python -m pip install pyinstaller==6.20.0
@@ -47,7 +49,7 @@ jobs:
         run: ./build.ps1 -OutputDirectory dist/release
       - name: Smoke test without network discovery
         run: python tools/packaged_smoke.py --exe dist/release/NetSpace.exe --no-network --port 18766
-      - name: Test per-user installation, upgrade, downgrade rejection and uninstall
+      - name: Test custom install paths, shortcuts, upgrades, repair and uninstall
         shell: pwsh
         env:
           NETSPACE_RUNNER: ${{ runner.environment }}

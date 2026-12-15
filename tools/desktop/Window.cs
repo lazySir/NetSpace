@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,6 +14,36 @@ internal sealed partial class Window : Form {
     private readonly NotifyIcon tray = new NotifyIcon();
     private readonly ContextMenuStrip menu = new ContextMenuStrip();
     private readonly Uri home;
+    private readonly string program;
+    private const int WM_DPICHANGED = 0x02E0;
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DpiBounds { public int Left, Top, Right, Bottom; }
+
+    private static Size WindowSize(int width, int height, float scale, Rectangle area) {
+        return new Size(Math.Min((int)Math.Round(width * scale), area.Width),
+                        Math.Min((int)Math.Round(height * scale), area.Height));
+    }
+
+    // The framework compiler also targets Windows builds without WinForms' newer DPI events.
+    protected override void WndProc(ref Message message) {
+        if (message.Msg == WM_DPICHANGED && message.LParam != IntPtr.Zero) {
+            var rect = (DpiBounds)Marshal.PtrToStructure(message.LParam, typeof(DpiBounds));
+            var target = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
+            var area = Screen.FromRectangle(target).WorkingArea;
+            float scale = (message.WParam.ToInt32() & 0xffff) / 96f;
+            base.WndProc(ref message);
+            MinimumSize = WindowSize(680, 510, scale, area);
+            if (WindowState == FormWindowState.Normal) {
+                target.Size = WindowSize(target.Width, target.Height, 1, area);
+                target.X = Math.Max(area.Left, Math.Min(target.X, area.Right - target.Width));
+                target.Y = Math.Max(area.Top, Math.Min(target.Y, area.Bottom - target.Height));
+                Bounds = target;
+            }
+            return;
+        }
+        base.WndProc(ref message);
+    }
+
     private readonly EventWaitHandle showEvent;
     private RegisteredWaitHandle registration;
     private bool hintShown;
@@ -21,32 +52,38 @@ internal sealed partial class Window : Form {
     [STAThread]
     private static int Main(string[] args) {
         int port;
-        if (args.Length != 1 || !Int32.TryParse(args[0], out port) || port < 1 || port > 65535) return 2;
+        if (args.Length != 2 || !Int32.TryParse(args[0], out port) || port < 1 || port > 65535) return 2;
         try {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using (var app = new Window(port)) {
+            using (var app = new Window(port, Path.GetFullPath(args[1]))) {
                 Application.Run(app);
                 return app.result;
             }
         } catch (Exception) { return 10; }
     }
 
-    private Window(int port) {
+    private Window(int port, string programPath) {
+        program = programPath;
         home = new Uri("http://127.0.0.1:" + port + "/");
         showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\NetSpace.Show." + port);
         Text = "NetSpace   /   局域网视界";
         BackColor = Color.FromArgb(5, 9, 7);
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        MinimumSize = new Size(680, 510);
+        AutoScaleMode = AutoScaleMode.None;
         var area = Screen.PrimaryScreen.WorkingArea;
-        Size = new Size(Math.Min(1490, area.Width), Math.Min(1000, area.Height));
+        using (var graphics = Graphics.FromHwnd(IntPtr.Zero)) {
+            float scale = graphics.DpiX / 96f;
+            MinimumSize = WindowSize(680, 510, scale, area);
+            Size = WindowSize(1490, 1000, scale, area);
+        }
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
         menu.Items.Add("打开 NetSpace", null, (s, e) => RestoreWindow());
         menu.Items.Add("在浏览器中打开", null, (s, e) => System.Diagnostics.Process.Start(home.AbsoluteUri));
+        menu.Items.Add("打开程序目录", null, (s, e) => RevealProgram()).Name = "directory";
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("退出并停止服务", null, (s, e) => Close());
+        menu.Items.Add("退出并停止服务", null, (s, e) => Close()).Name = "exit";
         tray.Icon = Icon;
         tray.Text = "NetSpace · 本机运行";
         tray.ContextMenuStrip = menu;
@@ -67,6 +104,15 @@ internal sealed partial class Window : Form {
             tray.Dispose();
             menu.Dispose();
         };
+    }
+
+    private void RevealProgram() {
+        try {
+            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            System.Diagnostics.Process.Start(explorer, "/select,\"" + program + "\"");
+        } catch (System.ComponentModel.Win32Exception) {
+            MessageBox.Show(this, program, "NetSpace 程序位置");
+        }
     }
 
     private void RestoreWindow() {

@@ -97,6 +97,20 @@ async function run() {
     const paused = await measure('pausedIdle',450);
     console.log('scene draw counters: '+JSON.stringify(metrics));
     assert.equal(paused,0,'paused dynamic effects must stop actual WebGL draws after damping settles');
+    // A screen move can change density without resizing the CSS viewport.
+    const emulation = await context.newCDPSession(page);
+    for (const dpr of [1.25, 1.5, 1.75, 2, 2.5, 1]) {
+      await emulation.send('Emulation.setDeviceMetricsOverride', {width:1100, height:760, deviceScaleFactor:dpr, mobile:false});
+      await page.waitForFunction(ratio => window.devicePixelRatio === ratio, dpr);
+      // Chromium's emulation command alone does not emit the OS resize notification.
+      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      const dimensions = await page.locator('#view canvas').evaluate(canvas => [canvas.width,canvas.height]);
+      assert.deepEqual(dimensions,[1100*dpr,760*dpr],`Drawing buffer must follow DPI even when paused at ${dpr}x`);
+      await settle();
+      assert.equal(await measure('idleAt'+dpr,180),0,'DPI change must not leave the renderer running');
+    }
+    await emulation.send('Emulation.clearDeviceMetricsOverride');
+    await emulation.detach();
     const canLoseContext = await page.evaluate(()=>{
       const canvas = document.querySelector('#view canvas');
       const extension = canvas.getContext('webgl2').getExtension('WEBGL_lose_context');

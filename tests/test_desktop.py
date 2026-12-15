@@ -37,6 +37,19 @@ class DesktopTests(unittest.TestCase):
                     browser.assert_not_called()
                     server.shutdown.assert_called_once()
 
+    def test_tray_opens_the_outer_program_even_if_the_bundle_unpacks_elsewhere(self):
+        with TemporaryDirectory() as temp, patch('desktop.subprocess.Popen') as start:
+            root = Path(temp) / 'unpacked'
+            host = root / 'desktop' / 'NetSpace.Window.exe'
+            host.parent.mkdir(parents=True)
+            host.touch()
+            outer = Path(temp) / '应用 程序' / 'NetSpace.exe'
+            start.return_value.wait.return_value = 0
+            server = Mock()
+            with patch('desktop.sys.frozen', True, create=True), patch('desktop.sys.executable', str(outer)):
+                desktop.open_ui('desktop', root, 18770, server).join(2)
+            self.assertEqual(start.call_args.args[0], [str(host), '18770', str(outer)])
+
     def test_missing_binary_and_launch_failure(self):
         with TemporaryDirectory() as root, patch('desktop.webbrowser.open') as browser:
             desktop.open_ui('desktop', Path(root), 18770, Mock())

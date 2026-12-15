@@ -38,7 +38,6 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.setClearColor(0x050907, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.setAttribute('aria-label', '模拟网络关系空间；可拖动旋转、滚轮缩放，或在设备列表中选择设备');
@@ -398,21 +397,38 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
   renderer.domElement.addEventListener('pointerup', onPointerUp);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
 
+  // Re-arm the resolution query after every monitor/zoom change. ResizeObserver
+  // alone does not run when the canvas keeps the same CSS dimensions.
+  let densityQuery;
+  function watchDensity() {
+    if (destroyed) return;
+    densityQuery?.removeEventListener('change', watchDensity);
+    densityQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    densityQuery.addEventListener('change', watchDensity);
+    resize();
+  }
+
   function resize() {
     if (destroyed) return;
     const nextWidth = Math.max(container.clientWidth, 1);
     const nextHeight = Math.max(container.clientHeight, 1);
-    if (width === nextWidth && height === nextHeight) return;
+    const sizeChanged = width !== nextWidth || height !== nextHeight;
+    // Native pixels through a full 4K viewport. Bound memory on larger surfaces.
+    const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(8294400 / (nextWidth * nextHeight)),
+      renderer.capabilities.maxTextureSize / Math.max(nextWidth, nextHeight));
+    if (!sizeChanged && ratio === renderer.getPixelRatio()) return;
     width = nextWidth;
     height = nextHeight;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
-    frameScene();
+    renderer.setDrawingBufferSize(width, height, ratio);
+    if (sizeChanged) frameScene();
+    else invalidate();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(container);
-  resize();
+  window.addEventListener('resize', resize);
+  watchDensity();
 
   function render(time) {
     frameId = null;
@@ -465,7 +481,7 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
     if (frameId !== null) cancelAnimationFrame(frameId);
     frameId = null;
     lastTime = null;
-    if (!document.hidden) invalidate();
+    if (!document.hidden) { resize(); invalidate(); }
   }
   document.addEventListener('visibilitychange', onVisibilityChange);
   renderer.domElement.addEventListener('webglcontextrestored', invalidate);
@@ -479,6 +495,8 @@ export function createNetworkScene({ container, labels, onSelect = () => {} }) {
       if (frameId !== null) cancelAnimationFrame(frameId);
       frameId = null;
       observer.disconnect();
+      window.removeEventListener('resize', resize);
+      densityQuery.removeEventListener('change', watchDensity);
       reducedMotion.removeEventListener('change', onMotionChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       renderer.domElement.removeEventListener('webglcontextrestored', invalidate);
