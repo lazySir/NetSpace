@@ -64,7 +64,8 @@ foreach ($file in $expected) { Copy-Item -LiteralPath (Join-Path $folder $file) 
 [IO.File]::WriteAllText((Join-Path $oldFolder 'NetSpace.exe'), 'older installation fixture')
 & (Join-Path $PSScriptRoot 'build_installer.ps1') -OutputDirectory $oldFolder -Version '1.99.0'
 $oldMsi = Join-Path $oldFolder 'NetSpace-Setup-x64.msi'
-$shell = New-Object -ComObject WScript.Shell
+# Read the shortcut using Explorer, keeping Unicode on non-Chinese Windows.
+$shell = New-Object -ComObject Shell.Application
 function Assert-ProgramInstallation([string]$Directory, [bool]$Desktop, [string]$Source) {
     $program = Join-Path $Directory 'NetSpace.exe'
     foreach ($file in $expected) {
@@ -76,8 +77,8 @@ function Assert-ProgramInstallation([string]$Directory, [bool]$Desktop, [string]
     foreach ($link in @($shortcut, $desktopLink)) {
         if ($link -eq $desktopLink -and !$Desktop) { continue }
         if (!(Test-Path -LiteralPath $link)) { throw "Missing $link" }
-        $item = $shell.CreateShortcut($link)
-        if ($item.TargetPath -ne $program -or $item.WorkingDirectory.TrimEnd('\') -ne $Directory) { throw "Wrong shortcut target for $link, found $($item.TargetPath)" }
+        $item = $shell.Namespace([IO.Path]::GetDirectoryName($link)).ParseName([IO.Path]::GetFileName($link)).GetLink
+        if ($item.Path -ne $program -or $item.WorkingDirectory.TrimEnd('\') -ne $Directory) { throw "Wrong shortcut target for $link, found $($item.Path)" }
     }
 }
 function Assert-ProgramRemoved {
