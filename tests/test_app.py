@@ -261,6 +261,27 @@ class LocalServerTests(unittest.TestCase):
         self.assertEqual(terminal['runId'], started['runId'])
         self.assertEqual(len(self.check_calls), 1)
 
+    def test_activity_day_returns_only_requested_local_records_and_rejects_bad_queries(self):
+        saved = self.save_check_snapshot(scanned_at='2020-02-29T08:00:00', peer_mac='02:CC:00:00:00:03')
+        self.save_check_snapshot(peer_ip='192.168.50.47', scanned_at='2020-02-29T21:00:00', peer_mac='02:CC:00:00:00:03')
+        path = '/api/activity-day?networkId=' + saved['networkId']
+        valid = path + '&date=2020-02-29'
+        status, data = self.request(valid + '&kind=ip_changed&limit=1')
+        self.assertEqual(status, 200)
+        self.assertEqual(data['scans'], 2)
+        self.assertEqual(data['date'], '2020-02-29')
+        self.assertEqual([e['ip'] for e in data['events']], ['192.168.50.47'])
+        self.assertEqual(self.request(valid + '&q=192.168.50.45')[1]['matches'], 1)
+        self.assertEqual(self.request(valid + '&q=not-here')[1]['matches'], 0)
+        self.assertEqual(self.request(valid + '&q=' + 'a'*121)[0], 400)
+        self.assertEqual(self.request(valid.replace(saved['networkId'], 'b'*32))[0], 404)
+        for bad in (path, path+'&date=2020-02-30', valid+'&kind=', valid+'&kind=other', valid+'&before=0',
+                    valid+'&before=00000000000000000000001', valid+'&before=9223372036854775808',
+                    valid+'&networkId=x',valid+'&days=7',valid+'&limit=0200',valid+'&limit=1&limit=2'):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.request(bad)[0], 400)
+        self.assertEqual(self.calls, [])
+
     def test_activity_end_date_replays_local_calendar_and_rejects_invalid_ranges(self):
         from datetime import date, timedelta
         old = date(2020, 2, 29)
@@ -296,7 +317,7 @@ class LocalServerTests(unittest.TestCase):
                 self.assertEqual(self.request(path, body, origin)[0], 400)
             self.assertEqual(self.request(path+'?x=1', {'confirmed': True}, origin)[0], 400)
             check.assert_not_called()
-            check.return_value = {'current': '2.1.1', 'latest': '2.1.2', 'available': True}
+            check.return_value = {'current': '2.2.0', 'latest': '2.2.1', 'available': True}
             self.assertEqual(self.request(path, {'confirmed': True}, origin), (200, check.return_value))
             check.assert_called_once_with(self.app.VERSION)
             check.side_effect = self.app.UpdateUnavailable('private details')
@@ -307,7 +328,7 @@ class LocalServerTests(unittest.TestCase):
     def test_interfaces_and_initial_state(self):
         status, health = self.request('/api/health')
         self.assertEqual(status, 200)
-        self.assertEqual(health['version'], '2.1.1')
+        self.assertEqual(health['version'], '2.2.0')
         status, body = self.request('/api/interfaces')
         self.assertEqual(status, 200)
         self.assertEqual(body['interfaces'][0]['id'], '7')

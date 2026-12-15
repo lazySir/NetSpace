@@ -1,14 +1,14 @@
 <div align="center">
   <img src="docs/images/netspace-banner.svg" alt="NetSpace 局域网视界" width="100%">
-  <p><b>Windows 10 / 11 · x64 · v2.1.1</b></p>
+  <p><b>Windows 10 / 11 · x64 · v2.2.0</b></p>
   <p><a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Setup-x64.msi"><b>下载 Windows 安装版</b></a>　·　<a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">免安装 ZIP</a>　·　<a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Demo.html">离线演示</a>　·　<a href="docs/guide.md">图文手册</a></p>
 </div>
 
 # NetSpace 局域网视界
 
-用一张 3D 地图整理家里或办公室的设备，用一份变化简报回顾过去 7 天或 30 天。档案和历史记录保存在这台电脑上，无需云端账号。
+用 3D 地图整理家里或办公室的设备。平板换了地址，只记得旧地址？从 7 天或 30 天的变化简报选中一天，输入旧地址，就能查到新地址和当时的地图。档案和历史保存在本机，无需云端账号。
 
-[第一次使用](#第一次使用) · [读懂变化简报](#变化简报) · [试用离线网页](#试用离线网页) · [更新与卸载](#检查更新与卸载) · [从源码运行](#从源码运行)
+[安装位置与桌面图标](#安装位置与桌面图标) · [第一次使用](#第一次使用) · [查询当天明细](#查询当天明细) · [变化简报](#变化简报) · [试用离线网页](#试用离线网页) · [更新与卸载](#检查更新与卸载) · [从源码运行](#从源码运行)
 
 ![独立窗口中的虚构网络，左边选择设备，中间转动拓扑，右边查看档案](docs/images/netspace-desktop.png)
 
@@ -18,9 +18,23 @@
 
 | 你想怎么用 | 选择哪个文件 | 打开方式 |
 | --- | --- | --- |
-| 经常在这台电脑上使用 | [Windows 安装版](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Setup-x64.msi) | 双击 MSI，根据提示安装，再从开始菜单打开 NetSpace。仅为当前用户安装。 |
+| 经常在这台电脑上使用 | [Windows 安装版](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Setup-x64.msi) | 双击 MSI，选择目录和桌面快捷方式。仅为当前用户安装。 |
 | 解压即用，随包带图文手册 | [免安装 ZIP](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip) | 完整解压，双击 `NetSpace.exe`。两种 Windows 版本都无需另装 Python。 |
 | 先看看虚构网络 | [离线演示网页](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Demo.html) | 保存 `NetSpace-Demo.html`，用新版 Edge 或 Chrome 打开。无需启动桌面程序。 |
+
+### 安装位置与桌面图标
+
+1. 双击 [NetSpace-Setup-x64.msi](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Setup-x64.msi)。直接输入路径，或点 **浏览** 选择有写入权限的本地文件夹。默认是 `%LOCALAPPDATA%\NetSpace Desktop`。
+2. 首次安装时 **在桌面创建 NetSpace 快捷方式** 默认不勾选。需要桌面图标就勾上。两种选择都会在开始菜单添加 NetSpace。
+3. 点 **下一步** 核对设置，可以返回修改。安装完成后，向导列出 `NetSpace.exe` 的完整路径，点 **打开程序目录** 即可在资源管理器中找到它。
+
+| 选择路径和图标 | 安装后定位程序 |
+| --- | --- |
+| ![示例中手动选择 D 盘的应用程序目录，并勾选桌面图标](docs/images/netspace-setup-options.png) | ![完成页列出可执行文件路径并提供打开程序目录按钮](docs/images/netspace-setup-complete.png) |
+
+**装完忘了位置？** 在开始菜单搜索 `NetSpace`，运行后右键任务栏通知区域的图标，选 **打开程序目录**。升级时会沿用已保存的选项，也可重新选择。更换程序目录不会迁移或清空已有档案。[查看安装和卸载步骤](docs/guide.md#setup-guide)
+
+### 第一次打开
 
 **第一次打开桌面版**，点 **进入演示**，拖动地图、缩放或点选节点。点击 **跳过引导** 后，下次打开会直接进入工作区。需要时可在 **偏好设置** 中选择 **重看新手引导**。
 
@@ -44,9 +58,19 @@
 
 ![桌面版变化简报。两期各有 6 天记录，12 月 11 日留空，选中 12 月 13 日可回看当天](docs/images/netspace-brief.png)
 
+### 查询当天明细
+
+**12 月 13 日有 5 条变化，哪一台换了地址？** 在上图点 **当天明细**，选择 **地址变化**，或搜索旧地址 `192.0.2.21`。最下面一行显示，`Studio Tablet` 的地址从 `192.0.2.21` 变成了 `192.0.2.51`。
+
+![当天的 5 条变化中有 4 条再次出现、1 条地址变化。每条都有设备时间线和当时快照入口](docs/images/netspace-day-details.png)
+
+- 点 **设备时间线**，第一条会标出 **所选变化**，往下看更早的记录。点 **查看最新记录** 可以回到最近一次变化。
+- 点 **当时快照** 打开这次变化对应的地图。一天内有多份快照时，简报上的 **回看当天** 则打开最后一份。
+- 这里只读本机记录，不改变未读状态。搜索覆盖所选日期全部保留明细，每次显示 50 条。[跟着示例读懂时间线](docs/guide.md#day-guide)
+
 ### 分享前看一眼
 
-点 **复制摘要** 得到中文文字，或点 **导出图片** 生成一张 1600 × 1000 的 PNG。两种方式都只带日期和汇总统计，不含网络名称、IP、MAC、设备名、分组或备注。下面是上图对应的导出文件。
+点 **复制摘要** 得到中文文字，或点 **导出图片** 生成一张 1600 × 1000 的 PNG。两种方式都只带日期和汇总统计，不含网络名称、IP、MAC、设备名、分组或备注。下图是工作室这一周的简报导出结果。
 
 ![导出的浅色简报保留两期记录天数、每日变化与分类统计，省去窗口中的工作室名称和地址](docs/images/netspace-brief-export.png)
 
@@ -62,7 +86,7 @@
 
 <img src="docs/images/netspace-updates.png" width="420" alt="偏好设置下方的版本号、检查更新、打开发布页和重看新手引导">
 
-升级前建议先备份本地数据，再从托盘退出旧版。安装版运行新版 MSI，便携版解压到新目录。两者默认共用 `%LOCALAPPDATA%\NetSpace` 下的档案和历史。程序安装到 `%LOCALAPPDATA%\NetSpace Desktop`。在 Windows 的 **设置 → 应用** 中卸载 NetSpace 会保留档案和历史。
+升级前建议先备份本地数据，再从托盘退出旧版。安装版运行新版 MSI，便携版解压到新目录。两者默认共用 `%LOCALAPPDATA%\NetSpace\netspace.db`。选择其他安装位置不会改变这个数据路径。在 Windows 的 **设置 → 应用** 中卸载 NetSpace 会保留档案和历史。
 
 发行文件未做代码签名。请从本项目发布页下载，可用 `Get-FileHash .\NetSpace-Setup-x64.msi -Algorithm SHA256` 与同一版本的 [SHA-256 清单](https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-SHA256.txt) 核对。
 
@@ -70,7 +94,7 @@
 
 ![离线网页右上方的试用变化简报入口，以及下方的虚构设备列表与 3D 视图](docs/images/netspace-site.png)
 
-用 Edge 或 Chrome 打开 `NetSpace-Demo.html`，无需安装。点 **试用变化简报**，在 7 天和 30 天之间切换，试试选日期、复制摘要和保存图片。点 **体验 3D 演示**，搜索 `192.0.2.44` 可以在地图中找到示例设备。
+用 Edge 或 Chrome 打开 `NetSpace-Demo.html`，无需安装。点 **试用变化简报**，在 7 天和 30 天之间切换，选中 12 月 11 日，点 **当天明细**，搜索 `192.0.2.63`，就能看见虚构的客厅音箱换了地址。点 **体验 3D 演示**，搜索 `192.0.2.44` 可以在地图中找到示例设备。
 
 页面使用固定的虚构记录，不读取本机网络或历史库。3D 组件、简报和两张功能截图均已内置，只有打开外部下载和手册链接时才需要联网。
 
@@ -80,10 +104,13 @@
 | --- | --- |
 | 收起窗口，保留本机服务 | 点击最小化。绿色图标会留在 Windows 通知区域，可能在隐藏图标里。 |
 | 找回窗口 | 双击托盘图标，或再次运行同一端口的程序。 |
+| 找到程序文件 | 右键托盘图标，选 **打开程序目录**。安装版和免安装版都可以用。 |
 | 同时在浏览器用 | 右键托盘图标，选择 **在浏览器中打开**。两个界面共用本机数据。 |
 | 完全退出 | 点击窗口右上角 ×、页面底部 **停止服务** 或托盘的 **退出并停止服务**。其他已打开的页面也会断开。 |
 
-![Windows 托盘菜单，包含打开窗口、在浏览器中打开及退出并停止服务](docs/images/netspace-tray.png)
+![Windows 托盘菜单，包含打开窗口、在浏览器中打开、打开程序目录及退出并停止服务](docs/images/netspace-tray.png)
+
+**高分屏显示**　独立窗口会跟随所在显示器的 Windows 缩放比例调整文字和控件，3D 地图也会按屏幕像素密度重绘。调整缩放或移动窗口后，即使画面处于静止状态也能更新。超大画布会限制绘制像素，减少显存占用。[查看显示验证方法](docs/distribution.md#display-check)
 
 独立窗口使用系统 WebView2 运行时。组件不可用时自动改用浏览器，也可运行 `NetSpace.exe --browser`。在浏览器模式下关闭标签页会保留本机服务，请用页面底部 **停止服务** 退出。使用 `--no-browser` 可只启动服务。
 

@@ -21,14 +21,14 @@ async function run() {
     });
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
-      if (url.pathname === '/api/activity') historyReads++;
+      if (['/api/activity','/api/activity-day','/api/device-timeline'].includes(url.pathname)) historyReads++;
       if (url.origin === base && url.pathname === '/api/updates') {
         const req = route.request();
         assert.equal(req.method(), 'POST');
         assert.deepEqual(req.postDataJSON(), {confirmed:true});
         updateRequests++;
         if (updateRequests === 1) return route.fulfill({status:503,json:{error:'offline'}});
-        return route.fulfill({json:{current:'2.1.1',latest:'2.10.0',available:true}});
+        return route.fulfill({json:{current:'2.2.0',latest:'2.10.0',available:true}});
       }
       if (url.origin !== base || route.request().method() !== 'GET' && !['/api/profile','/api/backup-preview'].includes(url.pathname)) {
         errors.push(url.pathname); return route.abort();
@@ -67,6 +67,14 @@ async function run() {
     assert.match(await page.textContent('#activity-brief'), /虚构示例/);
     assert.ok(await page.isHidden('#activity-brief [data-replay]'));
     assert.ok(await page.isHidden('#activity-calendar-tab'));
+    await page.click('#activity-brief [data-details]');
+    const details = page.locator('#day-details[open]');
+    await details.locator('[data-event-id]').first().waitFor();
+    assert.equal(await details.locator('[data-event-id]').count(),7);
+    assert.equal(await details.locator('[data-timeline], [data-snapshot]').count(),0);
+    assert.ok(await details.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await page.keyboard.press('Escape');
+    await details.waitFor({state:'detached'});
     await page.click('[data-days="30"]');
     assert.equal(await page.locator('#activity-brief [data-bar]').count(),30);
     assert.equal(historyReads,readsBeforeDemo, 'sample reports never request saved data');
@@ -161,6 +169,62 @@ async function run() {
     await report.locator('[data-bar]').first().waitFor();
     await page.mouse.move(0,0);
     await page.locator('#activity').screenshot({path:image('brief')});
+    const chosen = await report.locator('[data-bar][aria-pressed=true]').getAttribute('title');
+    await report.locator('[data-details]').click();
+    const rows = details.locator('[data-event-id]');
+    await rows.first().waitFor();
+    assert.ok(chosen.startsWith(await details.locator('time[data-date]').textContent()));
+    assert.equal(await rows.count(),Number(chosen.match(/(\d+) 条变化/)[1]));
+    await page.mouse.move(0,0);
+    await details.screenshot({path:image('day-details')});
+    const searchDay = details.locator('input[type=search]');
+    const oldAddress = (await details.locator('[data-kind=ip_changed] .nd-address').first().textContent()).split(' → ')[0];
+    const pendingSearch = page.waitForRequest(req => req.url().includes('/api/activity-day?') && req.url().includes('q=Printer'));
+    let unblockSearch;
+    const blocked = new Promise(resolve => {unblockSearch=resolve;});
+    await page.route('**/api/activity-day?*',async route=>{
+      const response = await route.fetch();
+      await blocked;
+      await route.fulfill({response});
+    },{times:1});
+    await searchDay.fill('Printer');
+    await pendingSearch;
+    await searchDay.fill(oldAddress);
+    await details.locator('[data-kind=ip_changed]').waitFor();
+    const late = page.waitForResponse(res => res.url().includes('q=Printer'));
+    unblockSearch();
+    await (await late).finished();
+    assert.equal(await rows.count(),1);
+    assert.match(await rows.first().textContent(),/Studio Tablet/);
+    await searchDay.fill('no-such-device');
+    await details.getByText(/没有匹配的变化/).waitFor();
+    await searchDay.fill('');
+    await rows.first().waitFor();
+    const filter = details.locator('[data-filter=ip_changed]');
+    const kind = await filter.getAttribute('data-filter');
+    await filter.click();
+    await rows.first().waitFor();
+    assert.ok(await rows.evaluateAll((items,k)=>items.length>0 && items.every(el=>el.dataset.kind===k),kind));
+    const selectedEvent = await rows.first().getAttribute('data-event-id');
+    await rows.first().locator('[data-timeline]').click();
+    await page.waitForSelector('#device-timeline-dialog[open] #timeline-list li');
+    assert.equal(await page.locator('#timeline-list li').first().getAttribute('data-event-id'),selectedEvent);
+    assert.equal(await page.locator('#timeline-list li[aria-current=true]').count(),1);
+    await page.locator('#device-timeline-dialog').screenshot({path:image('day-timeline')});
+    await page.click('#timeline-refresh');
+    await page.waitForFunction(id => Number(document.querySelector('#timeline-list li')?.dataset.eventId)>Number(id),selectedEvent);
+    assert.equal(await page.locator('#timeline-list li[aria-current=true]').count(),0);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#device-timeline-dialog[open]',{state:'detached'});
+    assert.equal(await filter.getAttribute('aria-pressed'),'true');
+    assert.ok(await details.isVisible());
+    await page.setViewportSize({width:320,height:850});
+    assert.ok(await details.evaluate(el=>el.scrollWidth<=el.clientWidth),'detail rows fit at 320px');
+    await page.setViewportSize({width:1500,height:1130});
+    await details.locator('[data-back]').click();
+    await details.waitFor({state:'detached'});
+    assert.equal(await report.locator('[data-bar][aria-pressed=true]').getAttribute('title'),chosen);
+    assert.equal(await page.evaluate(()=>document.activeElement.hasAttribute('data-details')),true);
     const downloadReport = page.waitForEvent('download');
     await report.locator('[data-export]').click();
     const png = await downloadReport;
@@ -177,6 +241,51 @@ async function run() {
     await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined}));
     await report.locator('[data-copy]').click();
     assert.equal(await report.locator('textarea:visible').inputValue(),text);
+    // Fetch just two rows per page to exercise paging and a new scan with unchanged totals.
+    let replacedScan = false;
+    const paged = async route => {
+      const url = new URL(route.request().url());
+      url.searchParams.set('limit','2');
+      const response = await route.fetch({url:url.href});
+      const data = await response.json();
+      if (replacedScan && url.searchParams.has('before')) data.lastScanId++;
+      await route.fulfill({response,json:data});
+    };
+    await page.route('**/api/activity-day?*',paged);
+    await report.locator('[data-details]').click();
+    const moreRows = details.locator('[data-more]');
+    await moreRows.click();
+    await rows.nth(3).waitFor();
+    assert.equal(new Set(await rows.evaluateAll(list=>list.map(el=>el.dataset.eventId))).size,4);
+    await details.locator('[data-filter=returned]').click();
+    await moreRows.waitFor();
+    await searchDay.fill('192.0.2.');
+    await moreRows.waitFor();
+    replacedScan = true;
+    await moreRows.click();
+    await details.getByRole('button',{name:'重新加载'}).click({timeout:5000});
+    await moreRows.waitFor();
+    assert.equal(await rows.count(),2);
+    assert.equal(await searchDay.inputValue(),'192.0.2.');
+    assert.equal(await details.locator('[data-filter=returned]').getAttribute('aria-pressed'),'true');
+    replacedScan = false;
+    await moreRows.click();
+    await rows.nth(3).waitFor();
+    assert.ok(await moreRows.isHidden());
+    await details.locator('[data-back]').click();
+    await details.waitFor({state:'detached'});
+    await page.unroute('**/api/activity-day?*',paged);
+    // The selected event links to its own snapshot and can be retried after a failed read.
+    await page.route('**/api/activity-day?*',route=>route.fulfill({status:503,json:{error:'测试读取中断'}}),{times:1});
+    await report.locator('[data-details]').click();
+    await details.locator('[data-retry]').click();
+    await rows.first().waitFor();
+    const replayed = page.waitForRequest(req => new URL(req.url()).pathname.startsWith('/api/history/'));
+    await rows.first().locator('[data-snapshot]').click();
+    await replayed;
+    await page.waitForSelector('#replay-banner');
+    await page.click('#return-current');
+    await page.click('#activity-open');
     await report.locator('[data-bar]').last().click();
     await report.locator('[data-replay]').click();
     await page.waitForSelector('#replay-banner');
@@ -239,7 +348,7 @@ async function run() {
     await page.click('#preferences-open');
     assert.equal(updateRequests, 0, 'no update lookup on startup, language changes or opening settings');
     await page.waitForSelector('#app-version:not(:empty)');
-    assert.equal(await page.textContent('#app-version'), 'v2.1.1');
+    assert.equal(await page.textContent('#app-version'), 'v2.2.0');
     assert.equal(await page.getAttribute('#release-page','href'), 'https://github.com/lazySir/NetSpace/releases/latest');
     await page.selectOption('#pref-theme','forest');
     await page.locator('#preferences').screenshot({path:image('updates')});
@@ -252,7 +361,7 @@ async function run() {
     await page.setViewportSize({width:320,height:850});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
     assert.deepEqual(errors,[]);
-    console.log('PASS: 7/30-day reports, date navigation, stale responses, PNG and clipboard privacy, local feature flows and screenshot fixtures, isolated network and 320px');
+    console.log('PASS: 7/30-day reports, date navigation, daily history, search races, retry, timeline and snapshot, PNG and clipboard privacy, local feature flows and screenshot fixtures, isolated network and 320px');
   } finally { await browser.close(); }
 }
 run().catch(e=>{console.error(e); process.exitCode=1;});

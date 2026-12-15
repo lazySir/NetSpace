@@ -42,7 +42,13 @@ async function main() {
   assert.throws(()=>makeBrief({...data,days:[day('private address',2,3,1),...week.slice(1)]}));
   assert.throws(()=>makeBrief({...data,days:[day('2026-12-10',1,'private name',1),...week.slice(1)]}));
   for (const n of [7,30]) {
-    const sample=makeBrief(sampleActivity(n),true);
+    const fixture=sampleActivity(n);
+    const sample=makeBrief(fixture,true);
+    for (const day of fixture.days) assert.equal(day.sampleKinds.length,day.changes);
+    for (const [key,count] of Object.entries(fixture.changeKinds)) {
+      assert.equal(fixture.days.flatMap(d=>d.sampleKinds).filter(k=>k===key).length,count);
+    }
+    assert.doesNotMatch(JSON.stringify(sample),/sampleKinds/);
     assert.equal(sample.current.days.length,n);
     assert.equal(sample.previous.days.length,n);
     assert.equal(sample.kinds.reduce((s,k)=>s+k.value,0),sample.current.changes);

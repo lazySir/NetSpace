@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 from collections import Counter
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -28,7 +29,10 @@ def main():
         assert 'THIRD_PARTY_NOTICES.md' in archive_names, 'Windows distribution must include third-party notices'
         for entry in ('NetSpace-Demo.html', 'docs/guide.md', 'docs/images/netspace-welcome.png', 'docs/images/netspace-updates.png',
                       'docs/images/netspace-brief.png', 'docs/images/netspace-brief-sample.png',
-                      'docs/images/netspace-brief-export.png'):
+                      'docs/images/netspace-brief-export.png', 'docs/images/netspace-setup-options.png',
+                      'docs/images/netspace-setup-review.png', 'docs/images/netspace-setup-complete.png',
+                      'docs/images/netspace-setup-uninstall.png', 'docs/images/netspace-day-details.png',
+                      'docs/images/netspace-day-timeline.png', 'docs/images/netspace-day-sample.png'):
             assert entry in archive_names, 'Missing offline content: ' + entry
         assert archive.read('NetSpace.exe') == Path(args.exe).read_bytes()
     checksums = (distribution.parent / 'NetSpace-SHA256.txt').read_text('ascii').splitlines()
@@ -45,7 +49,7 @@ def main():
     def request(path, data=None, timeout=30):
         if args.no_network and path.startswith('/api/'):
             assert urlsplit(path).path in {'/api/health', '/api/state', '/api/history', '/api/device-check',
-                            '/api/web-header-check', '/api/camera-check', '/api/device-timeline', '/api/shutdown'}
+                            '/api/web-header-check', '/api/camera-check', '/api/device-timeline', '/api/activity-day', '/api/shutdown'}
             assert data is None or path == '/api/shutdown', 'No network tasks may start in no-network mode'
         payload = None if data is None else json.dumps(data).encode('utf-8')
         req = urllib.request.Request(base + path, data=payload,
@@ -94,7 +98,7 @@ def main():
                 raise RuntimeError('Packaged application exited before startup')
             try:
                 health = request('/api/health', timeout=1)
-                assert health == {'app': 'NetSpace', 'version': '2.1.1'}
+                assert health == {'app': 'NetSpace', 'version': '2.2.0'}
                 break
             except Exception:
                 if time.monotonic() > deadline:
@@ -116,7 +120,7 @@ def main():
         wait_start()
         assert (Path(data_folder.name) / 'NetSpace' / 'netspace.log').is_file(), 'Expected isolated startup logs'
         checks.append('bundled runtime and isolated application logs')
-        for resource in ('/', '/app.js', '/activity.js', '/brief.js', '/brief.css', '/layout.js', '/preferences.js', '/welcome.js', '/api.js', '/device-check.js', '/device-check-report.js', '/web-header-check.js', '/camera-check.js', '/device-timeline.js', '/data-cleanup.js', '/device-archive.js', '/archive-search.js', '/workspace.js', '/csv.js', '/identity.js', '/scene.js', '/style.css',
+        for resource in ('/', '/app.js', '/activity.js', '/day-details.js', '/brief.js', '/brief.css', '/layout.js', '/preferences.js', '/welcome.js', '/api.js', '/device-check.js', '/device-check-report.js', '/web-header-check.js', '/camera-check.js', '/device-timeline.js', '/data-cleanup.js', '/device-archive.js', '/archive-search.js', '/workspace.js', '/csv.js', '/identity.js', '/scene.js', '/style.css',
                          '/vendor/three.module.js', '/vendor/three.core.js', '/vendor/OrbitControls.js', '/vendor/fuse.min.js'):
             bundled = request(resource)
             assert len(bundled) > 100, resource
@@ -159,6 +163,9 @@ def main():
                     'VALUES (?,?,?,?,?,?,?,?,?)',
                     (network_id, device_key, fixture['mac'], fixture['ip'], json.dumps(fixture),
                      json.dumps(profile), stamp, stamp, 0))
+                connection.execute(
+                    'INSERT INTO scans(id,network_id,scanned_at,device_count,change_count,duration_ms,snapshot) '
+                    'VALUES (1,?,?,1,2,0,?)', (network_id, stamp, json.dumps({'devices':[fixture]})))
                 for kind in ('new', 'not_seen'):
                     connection.execute(
                         'INSERT INTO events(network_id,scan_id,device_key,kind,ip,name,occurred_at,read,notify) '
@@ -167,6 +174,15 @@ def main():
                 connection.commit()
             finally:
                 connection.close()
+            day = datetime.fromisoformat(stamp.replace('Z', '+00:00')).astimezone().date().isoformat()
+            day_path = '/api/activity-day?networkId=' + network_id + '&date=' + day + '&limit=1&q=fictional'
+            details = request(day_path)
+            assert details['lastScanId'] == 1 and details['matches'] == 2 and details['missing'] == 0
+            assert [event['kind'] for event in details['events']] == ['not_seen']
+            earlier = request(day_path + '&before=' + str(details['nextBefore']))
+            assert [event['kind'] for event in earlier['events']] == ['new'] and earlier['nextBefore'] is None
+            assert request(day_path + '&kind=new')['matches'] == 1
+            checks.append('daily detail search, filters and paging in the packaged app')
             timeline_path = '/api/device-timeline?networkId=' + network_id + '&deviceKey=' + device_key + '&limit=1'
             timeline = request(timeline_path)
             assert timeline['device']['profile'] == profile and timeline['device']['present'] is False

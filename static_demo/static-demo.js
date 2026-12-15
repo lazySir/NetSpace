@@ -1,12 +1,15 @@
 import { createNetworkScene } from '../scene.js';
 import { clearBrief, renderBrief, sampleActivity } from './brief.js';
+import { openDayDetails } from './day-details.js';
 
 const briefDialog = document.getElementById('sample-brief');
 const briefBody = document.getElementById('sample-content');
 const ranges = briefDialog.querySelectorAll('[data-days]');
 function showSample(days) {
   for (const button of ranges) button.setAttribute('aria-pressed', String(+button.dataset.days === days));
-  renderBrief(briefBody, sampleActivity(days), {sample:true});
+  const data = sampleActivity(days);
+  renderBrief(briefBody, data, {sample:true, onDetails:i =>
+    openDayDetails({owner:briefDialog, day:data.days[i], sample:true})});
 }
 for (const button of ranges) button.onclick = () => showSample(+button.dataset.days);
 document.getElementById('try-brief').onclick = () => {

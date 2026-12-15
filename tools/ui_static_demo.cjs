@@ -18,7 +18,7 @@ async function run() {
   const app = fs.readFileSync(path.join(root, 'assets/static-demo.js'), 'utf8');
   assert.equal(fs.existsSync(path.join(root, 'THREE-LICENSE.txt')), true, 'redistributed Three.js assets include their license');
   const brief = fs.readFileSync(path.join(root,'assets/brief.js'),'utf8');
-  for (const marker of forbidden) assert.equal((html + app + brief).includes(marker), false, 'static demo must not include ' + marker);
+  for (const marker of forbidden) assert.equal((html + app + brief + fs.readFileSync(path.join(root,'assets/day-details.js'),'utf8')).includes(marker), false, 'static demo must not include ' + marker);
   const server = http.createServer((request, response) => {
     let pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
     pathname = pathname.replace(/^\/NetSpace(?=\/|$)/, '') || '/';
@@ -115,16 +115,43 @@ async function run() {
     assert.match(await sample.textContent(), /虚构示例/);
     assert.match(await sample.textContent(), /较上期多 6 条/);
     assert.equal(await sample.locator('[data-bar]').count(),7);
+    await sample.locator('[data-details]').click();
+    const events = offline.locator('#day-details[open]');
+    await events.locator('[data-event-id]').first().waitFor();
+    assert.equal(await events.locator('[data-event-id]').count(),7);
+    assert.match(await events.textContent(),/虚构示例/);
+    assert.equal(await events.locator('[data-timeline],[data-snapshot]').count(),0);
+    await events.screenshot({path:path.join(screenshots,'netspace-day-sample.png')});
+    const search = events.locator('input[type=search]');
+    await search.fill('192.0.2.63');
+    await events.locator('[data-kind=ip_changed]').waitFor();
+    assert.equal(await events.locator('[data-event-id]').count(),1);
+    await search.fill('');
+    await events.locator('[data-event-id]').nth(6).waitFor();
+    await events.locator('[data-filter="ip_changed"]').click();
+    await events.locator('[data-kind="ip_changed"]').first().waitFor();
+    await offline.keyboard.press('Escape');
+    await events.waitFor({state:'detached'});
+    await sample.locator('[data-bar]').nth(4).click();
+    await sample.locator('[data-details]').click();
+    assert.match(await events.textContent(),/没有变化/);
+    await events.locator('[data-back]').click();
     await sample.locator('[data-bar]').first().click();
     assert.match(await sample.locator('[data-detail]').textContent(),/12\/08/);
     await sample.locator('[data-days="30"]').click();
     assert.equal(await sample.locator('[data-bar]').count(),30);
     assert.match(await sample.textContent(),/记录不全/);
-    const saved = offline.waitForEvent('download',{timeout:6000});
-    await sample.locator('[data-export]').click();
-    const file = await saved;
+    const [file] = await Promise.all([
+      offline.waitForEvent('download',{timeout:30000}),
+      sample.locator('[data-export]').click(),
+    ]);
     assert.equal(file.suggestedFilename(),'NetSpace-Sample-30d-2026-12-14.png');
-    await file.saveAs(path.join(screenshots,'netspace-brief-sample-30d.png'));
+    const pngPath = path.join(screenshots,'netspace-brief-sample-30d.png');
+    await file.saveAs(pngPath);
+    const bytes = fs.readFileSync(pngPath);
+    assert.equal(bytes.subarray(1,4).toString(), 'PNG');
+    assert.equal(bytes.readUInt32BE(16),1600);
+    assert.equal(bytes.readUInt32BE(20),1000);
     await offline.setViewportSize({width:320,height:800});
     assert.ok(await sample.evaluate(el=>el.scrollWidth<=el.clientWidth));
     await sample.screenshot({path:path.join(screenshots,'netspace-brief-mobile.png')});
@@ -132,7 +159,7 @@ async function run() {
     assert.equal(await offline.evaluate(()=>document.activeElement.id),'try-brief');
     await offline.close();
     assert.deepEqual(failures, []);
-    console.log(JSON.stringify({ result: 'PASS', checks: ['download links', 'feature previews', 'interactive change brief', 'offline file', 'synthetic devices and links', 'three-dimensional scene', 'search and selection', 'motion and reset controls', 'fixed camera examples', '320px layout', 'no API or external requests'], loadedResources: requests.map(url => new URL(url).pathname) }));
+    console.log(JSON.stringify({ result: 'PASS', checks: ['download links', 'feature previews', 'interactive change brief', 'filtered daily details', 'quiet day', 'PNG download', 'offline file', 'synthetic devices and links', 'three-dimensional scene', 'search and selection', 'motion and reset controls', 'fixed camera examples', '320px layout', 'no API or external requests'], loadedResources: requests.map(url => new URL(url).pathname) }));
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

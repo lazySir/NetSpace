@@ -33,7 +33,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p test_activity.py -q
           if ($LASTEXITCODE) { throw 'Activity storage checks failed.' }
-          python -m unittest discover -s tests -p test_app.py -k activity_end_date -k local_page_reload -q
+          python -m unittest discover -s tests -p test_app.py -k activity_end_date -k activity_day -k local_page_reload -q
           if ($LASTEXITCODE) { throw 'Historical date or local page load checks failed.' }
           python -m unittest discover -s tests -p test_release_site.py -q
           if ($LASTEXITCODE) { throw 'Offline packaging checks failed.' }

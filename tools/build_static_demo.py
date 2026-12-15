@@ -29,9 +29,10 @@ def write_offline(site):
     scene = read('scene.js').replace("'./vendor/OrbitControls.js'", "'orbit-controls'")
     imports = {'three-core': module(read('vendor/three.core.js')), 'three': module(renderer),
                'orbit-controls': module(read('vendor/OrbitControls.js')), 'scene': module(scene),
-               'brief': module(read('assets/brief.js'))}
+               'brief': module(read('assets/brief.js')), 'day-details': module(read('assets/day-details.js'))}
     script = read('assets/static-demo.js').replace("'../scene.js'", "'scene'")
     script = script.replace("'./brief.js'", "'brief'")
+    script = script.replace("'./day-details.js'", "'day-details'")
     html = read('index.html')
     start = html.index('  <link rel="icon"')
     head = ('  <style>' + read('assets/static-demo.css') + read('assets/brief.css') + '</style>\n'
@@ -55,7 +56,7 @@ def build(destination):
     shutil.copyfile(ROOT / 'assets' / 'netspace.ico', destination / 'favicon.ico')
     shutil.copyfile(ROOT / 'static_demo' / 'static-demo.css', assets / 'static-demo.css')
     shutil.copyfile(ROOT / 'static_demo' / 'static-demo.js', assets / 'static-demo.js')
-    for name in ('brief.css', 'brief.js'):
+    for name in ('brief.css', 'brief.js', 'day-details.js'):
         shutil.copyfile(ROOT / 'web' / name, assets / name)
     shutil.copyfile(ROOT / 'web' / 'scene.js', destination / 'scene.js')
     shutil.copyfile(ROOT / 'web' / 'vendor' / 'THREE-LICENSE.txt', destination / 'THREE-LICENSE.txt')

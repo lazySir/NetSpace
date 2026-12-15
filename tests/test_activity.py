@@ -72,6 +72,103 @@ class ActivityTests(unittest.TestCase):
             self.store.record_scan(scan(peer(), at='2026-12-13T10:00:00'))
         self.assertEqual(sum(self.store.activity(self.key, 7, end)['changeKinds'].values()), 0)
 
+    def test_day_detail_scopes_all_retained_scans_and_preserves_notifications(self):
+        self.store.record_scan(scan(at='2026-12-10T23:59:59'))
+        first = self.store.record_scan(scan(peer(ip='192.168.50.31'), at='2026-12-11T00:00:00'))
+        last = self.store.record_scan(scan(peer(ip='192.168.50.31'),
+            peer(ip='192.168.50.42', mac='02:CC:00:00:00:03'), at='2026-12-11T23:59:59'))
+        self.store.record_scan(scan(at='2026-12-12T00:00:00'))
+        other = dict(adapter_mac='02:11:22:33:44:55', gateway_mac='02:11:22:33:44:56', at='2026-12-11T17:00:00')
+        self.store.record_scan(scan(**other))
+        self.store.record_scan(scan(peer(hostname='OTHER NETWORK'), **other))
+        unread = self.store.unread_count(self.key)
+        self.assertGreater(unread, 0)
+        page = self.store.activity_day(self.key, '2026-12-11', limit=2)
+        self.assertEqual((page['scans'], page['changes'], page['missing']), (2, 3, 0))
+        self.assertEqual(page['kinds'], dict(returned=1, ip_changed=1, new=1, not_seen=0))
+        self.assertEqual([e['scanId'] for e in page['events']], [last['scanId'], first['scanId']])
+        self.assertEqual(page['nextBefore'], page['events'][-1]['id'])
+        rest = self.store.activity_day(self.key, '2026-12-11', limit=2, before=page['nextBefore'])
+        self.assertIsNone(rest['nextBefore'])
+        self.assertEqual([e['kind'] for e in rest['events']], ['returned'])
+        changed = self.store.activity_day(self.key, '2026-12-11', kind='ip_changed')
+        self.assertEqual([e['previousIp'] for e in changed['events']], ['192.168.50.30'])
+        self.assertEqual(changed['kinds'], page['kinds'])
+        self.assertNotIn('OTHER NETWORK', str(page))
+        self.assertEqual(unread, self.store.unread_count(self.key))
+
+    def test_day_search_covers_old_addresses_and_names_beyond_the_first_page(self):
+        day = '2026-12-11'
+        self.store.record_scan(scan(peer(ip='192.168.50.45', hostname='TestTablet 100%'), at=day+'T08:00:00'))
+        self.store.record_scan(scan(peer(ip='192.168.50.45'), *[
+            peer('192.168.50.'+str(i), mac='02:AB:00:00:00:%02X' % i) for i in range(50,110)
+        ], at=day+'T09:00:00'))
+        first = self.store.activity_day(self.key, day)
+        self.assertEqual(len(first['events']), 50)
+        self.assertNotIn('ip_changed', [e['kind'] for e in first['events']])
+        for query in ['192.168.50.30', '192.168.50.45', 'testtablet', '100%']:
+            data = self.store.activity_day(self.key, day, search=query)
+            self.assertEqual((data['matches'],data['changes'],data['missing']), (1,61,0))
+            self.assertEqual(data['events'][0]['kind'], 'ip_changed')
+        self.assertEqual(self.store.activity_day(self.key, day, kind='new', search='TestTablet')['matches'], 0)
+        self.assertEqual(self.store.activity_day(self.key, day, search='_')['events'], [])
+        for value in ['a'*121, 'a\x00b', None]:
+            with self.assertRaises(ValueError):
+                self.store.activity_day(self.key, day, search=value)
+
+    def test_day_revision_changes_even_when_retention_keeps_identical_counts(self):
+        from unittest.mock import patch
+        day = '2026-12-11'
+        def address(value):
+            return scan(peer(ip='192.168.50.' + str(value)), at=day + 'T12:00:00')
+        with patch('network_store.SNAPSHOT_RETENTION', 2):
+            self.store.record_scan(address(40))
+            first = self.store.record_scan(address(41))
+            page = self.store.activity_day(self.key, day, limit=1)
+            self.assertEqual(page['lastScanId'], first['scanId'])
+            second = self.store.record_scan(address(42))
+            older = self.store.activity_day(self.key, day, before=page['nextBefore'])
+            self.assertEqual(older['lastScanId'], second['scanId'])
+            self.assertEqual(older['matches'], page['matches'])
+            self.assertEqual(older['scans'], page['scans'])
+            self.assertNotEqual(older['lastScanId'], page['lastScanId'])
+        self.assertIsNone(self.store.activity_day(self.key, '2026-12-10')['lastScanId'])
+
+    def test_day_detail_handles_pruned_events_or_scans_and_quiet_days(self):
+        from unittest.mock import patch
+        self.store.record_scan(scan(peer(), at='2026-12-10T10:00:00'))
+        quiet = self.store.activity_day(self.key, '2026-12-10')
+        self.assertEqual((quiet['scans'],quiet['changes'],quiet['events']), (1,0,[]))
+        self.assertEqual(self.store.activity_day(self.key, '2026-12-01')['scans'], 0)
+        self.store.record_scan(scan(at='2026-12-11T08:00:00'))
+        with patch('network_store.EVENT_RETENTION', 1):
+            self.store.record_scan(scan(peer(ip='192.168.50.33'), at='2026-12-11T09:00:00'))
+        detail = self.store.activity_day(self.key, '2026-12-11')
+        self.assertEqual((detail['changes'], detail['missing'], len(detail['events'])), (3,2,1))
+        with patch('network_store.SNAPSHOT_RETENTION', 1):
+            self.store.record_scan(scan(at='2026-12-12T12:00:00'))
+        detail = self.store.activity_day(self.key, '2026-12-11')
+        self.assertEqual((detail['scans'], detail['events'], detail['missing']), (0,[],0))
+        self.assertGreater(len(self.store.list_events(self.key)), 1)
+
+    def test_day_detail_validates_every_argument_and_reuses_local_time_rules(self):
+        from datetime import datetime, timedelta
+        stamp = '2026-12-10T17:00:00+00:00'
+        self.store.record_scan(scan(at=stamp))
+        local_day = datetime.fromisoformat(stamp).astimezone().date().isoformat()
+        self.assertEqual(self.store.activity_day(self.key, local_day)['changes'], 1)
+        for day in ('', '2026-02-29', '20261211', '2026-1-01', None, (date.today()+timedelta(days=1)).isoformat()):
+            with self.assertRaises(ValueError):
+                self.store.activity_day(self.key, day)
+        for args in [dict(limit=0),dict(limit=True),dict(limit=201),dict(before=-1),dict(before=2**63),
+                     dict(before=False),dict(kind='unknown'),dict(kind='')]:
+            with self.assertRaises(ValueError):
+                self.store.activity_day(self.key, local_day, **args)
+        with self.assertRaises(KeyError):
+            self.store.activity_day('b'*32, local_day)
+        with self.assertRaises(ValueError):
+            self.store.activity_day(None, local_day)
+
     def test_preview_backup_integrity_shape_counts_and_input_bounds(self):
         import sqlite3, tempfile
         from pathlib import Path

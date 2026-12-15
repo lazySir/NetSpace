@@ -208,3 +208,7 @@ dialog.device-timeline-dialog{width:min(720px,calc(100vw - 32px))}.timeline-targ
   #preferences .pref-release { grid-template-columns: 1fr; justify-items: start; }
   #preferences select { min-width: 0; }
 }
+
+.timeline-event[aria-current=true] { background:color-mix(in srgb,var(--accent) 7%,transparent); border-radius:0 8px 8px 0; padding:10px 12px 12px 22px; margin-bottom:15px; }
+.timeline-event[aria-current=true]::before { top:16px; background:var(--accent); }
+.timeline-event[aria-current=true] .timeline-event-heading strong { color:var(--accent); font-weight:600; }

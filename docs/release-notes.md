@@ -1,28 +1,42 @@
-## NetSpace 2.1.1 · 变化简报与手动更新修复
+## NetSpace 2.2.0 · 安装位置可选，历史变化可追溯
 
-**本次修复**　使用 Windows 手动配置的 HTTP 代理时，**偏好设置 → 检查更新** 现在可以通过代理查询 GitHub 版本号，并遵循代理例外设置。只有点击按钮时才查询，不自动下载或安装。若旧版无法联网检查，可直接从下方下载安装包升级。
+### 选择安装位置和桌面图标
 
-### 体验 2.1 系列的变化简报
+双击 `NetSpace-Setup-x64.msi`，输入路径或点 **浏览**。默认目录为 `%LOCALAPPDATA%\NetSpace Desktop`。首次安装时桌面快捷方式默认关闭，需要时勾选即可。开始菜单始终保留入口。升级时可以沿用上次保存的选择，也可以重新设置。
 
-打开 **历史 → 选择网络 → 变化看板**，就能看到过去 7 天或 30 天的变化。选择截止日期即可回顾更早的时段。点击柱子，再点 **回看当天**，打开当天最后一份保留快照。
+| 选择程序目录与快捷方式 | 安装完成后定位程序 |
+| --- | --- |
+| ![选择目录并勾选桌面图标的示例](https://raw.githubusercontent.com/lazySir/NetSpace/v2.2.0/docs/images/netspace-setup-options.png) | ![显示可执行文件路径和打开程序目录按钮](https://raw.githubusercontent.com/lazySir/NetSpace/v2.2.0/docs/images/netspace-setup-complete.png) |
 
-![使用虚构数据的七天简报，两周每天都有记录，本期比上期多六条变化](https://raw.githubusercontent.com/lazySir/NetSpace/v2.1.1/docs/images/netspace-brief-sample.png)
+安装完成后可点 **打开程序目录**。以后忘了放在哪，右键 Windows 通知区域的 NetSpace 图标也能找到这个选项。
 
-- **看懂缺失记录**　`0` 表示有记录且没有变化，`—` 表示没有保留快照。只有两期每天都有记录时才显示增减。超过保留范围的事件会标为“明细缺失”。
-- **分享统计**　复制中文摘要，或在本机导出 1600 × 1000 的 PNG。简报不含网络名称、IP、MAC、设备名、备注或分组。直接截取工作区或导出 2D 分组图时仍需检查隐私。
-- **先试一遍**　桌面演示和独立 HTML 都提供 7 天与 30 天的虚构简报。此版本也修复了连续刷新时页面偶尔加载不完整的问题。
+### 改善高分屏清晰度
+
+桌面窗口会跟随所在显示器的缩放比例调整。3D 地图按实际像素密度重绘，静止画面也会响应缩放变化。超大画布保留像素上限以控制显存占用。
+
+### 从变化简报找到具体记录
+
+进入 **历史 → 选择网络 → 变化看板 → 变化简报**，选一天，点 **当天明细**。按类型筛选，或输入当时的设备名、原地址或新地址。下图的平板从 `192.0.2.21` 换到了 `192.0.2.51`。
+
+![虚构工作室的五条变化，最后一行为平板的地址变化](https://raw.githubusercontent.com/lazySir/NetSpace/v2.2.0/docs/images/netspace-day-details.png)
+
+- **设备时间线** 会突出显示所选变化。点 **查看最新记录** 返回最近一次变化。
+- **当时快照** 打开该事件对应的地图。简报上的 **回看当天** 打开当天最后一份保留快照。
+- 查看本机历史不改变未读状态。简报文字和 PNG 仅包含汇总，直接截图可能带上设备名称和地址。
+- **离线试用**　打开 `NetSpace-Demo.html`，点 **试用变化简报 → 12 月 11 日 → 当天明细**，搜索 `192.0.2.63` 查看客厅音箱的变化。示例不读取本机历史。
 
 ### 下载与升级
 
-| 文件 | 适用场景 |
+| 文件 | 用途 |
 | --- | --- |
-| `NetSpace-Setup-x64.msi` | Windows 10 / 11 x64 当前用户安装，从开始菜单启动。 |
-| `NetSpace-Windows-x64.zip` | 免安装版，含图文手册和离线演示。完整解压后运行 `NetSpace.exe`。 |
-| `NetSpace-Demo.html` | 仅体验示例，用 Edge 或 Chrome 打开，无需安装或读取本机网络。 |
-| `NetSpace.exe` / `NetSpace-Source.zip` | 单独下载便携程序或对应版本的源码。 |
+| `NetSpace-Setup-x64.msi` | Windows 10 / 11 x64 当前用户安装版 |
+| `NetSpace-Windows-x64.zip` | 免安装版，含图文手册和离线演示，完整解压后运行 `NetSpace.exe` |
+| `NetSpace-Demo.html` | 用 Edge 或 Chrome 打开的独立离线演示 |
+| `NetSpace.exe` / `NetSpace-Source.zip` | 便携程序或对应版本的源码 |
+| `NetSpace-SHA256.txt` | 本次发布的五个下载文件的校验清单 |
 
-升级前建议备份本机数据，并从托盘退出旧版。安装版运行新版 MSI，便携版请解压到新目录。两者默认共用 `%LOCALAPPDATA%\NetSpace` 下的档案和历史。
+建议先备份数据并从托盘退出旧版。安装版运行新版 MSI，便携版解压到新目录。两者默认共用 `%LOCALAPPDATA%\NetSpace\netspace.db`。更换安装目录和卸载程序都会保留本地档案与历史。
 
-Windows 发行文件未做代码签名。可运行 `Get-FileHash .\NetSpace-Setup-x64.msi -Algorithm SHA256`，与同一版本的 `NetSpace-SHA256.txt` 对照。请仅在自己拥有或获准管理的网络中使用。
+Windows 发行文件未做代码签名。可运行 `Get-FileHash .\NetSpace-Setup-x64.msi -Algorithm SHA256` 与同一版本的清单对照。请仅在自己拥有或获准管理的网络中使用。
 
-[图文首页](https://github.com/lazySir/NetSpace/tree/v2.1.1#readme) · [简报操作手册](https://github.com/lazySir/NetSpace/blob/v2.1.1/docs/guide.md#brief-guide)
+[图文首页](https://github.com/lazySir/NetSpace/tree/v2.2.0#readme) · [安装手册](https://github.com/lazySir/NetSpace/blob/v2.2.0/docs/guide.md#setup-guide) · [当天明细图解](https://github.com/lazySir/NetSpace/blob/v2.2.0/docs/guide.md#day-guide)

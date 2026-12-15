@@ -115,3 +115,68 @@
   #activity-period label { font-size:0; gap:0; }
   #activity-period button { padding-inline:7px; }
 }
+
+.nb-detail [data-detail] { margin-right:auto; }
+.nb-detail [data-details] { color:var(--nb-accent); font-weight:600; }
+#day-details {
+  width:min(796px,calc(100vw - 24px)); max-width:100%; max-height:90dvh;
+  background:var(--nb-panel); color:var(--text); border:1px solid var(--nb-border); border-radius:14px;
+  padding:0 clamp(14px,3vw,28px) 20px; margin:auto; overflow:auto; overscroll-behavior:contain;
+  line-height:1.5; font-size:14px; scrollbar-width:thin; font-variant-numeric:tabular-nums;
+  box-shadow:0 20px 64px #0005; overflow-wrap:anywhere;
+}
+#day-details::backdrop { background:#020805bd; backdrop-filter:blur(4px); }
+#day-details [hidden] { display:none; }
+.nd-heading, .nd-filters, .nd-actions, .nd-footer { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.nd-heading { position:sticky; top:0; z-index:1; padding:18px 0 12px; background:var(--nb-panel); }
+.nd-heading h3 { font-size:20px; color:var(--text); margin:0; }
+.nd-heading time { color:var(--nb-accent); font-size:15px; }
+.nd-heading button { margin-left:auto; }
+.nd-summary { color:var(--nb-muted); }
+.nd-filters { margin:15px 0; gap:6px; }
+.nd-filters .nb-action { padding:7px 12px; min-height:38px; color:var(--nb-muted); background:transparent; }
+.nd-filters .nb-action[aria-pressed=true] { color:var(--nb-accent); background:var(--nb-soft); border-color:var(--nb-accent); }
+.nd-filters .nb-action:disabled { color:var(--nb-muted); opacity:.6; cursor:default; }
+#day-details .nd-search { display:block; width:100%; min-width:0; min-height:40px; padding:8px 12px; margin-bottom:14px;
+  color:var(--text); font:inherit; font-size:14px; background:var(--bg); border:1px solid var(--nb-border); border-radius:7px; }
+#day-details .nd-search[hidden] { display:none; }
+#day-details .nd-search::placeholder { color:var(--nb-muted); }
+.nd-note:not(:empty) { padding:14px; margin-block:16px; border-radius:8px; color:var(--text); background:var(--nb-soft); }
+.nd-list { padding:0; margin:0; list-style:none; }
+.nd-event { display:grid; align-items:center; grid-template-columns:72px 86px minmax(0,1fr) auto; gap:10px;
+  padding:13px 0; margin:0; border-top:1px solid var(--line); scroll-margin-top:85px; }
+.nd-event time, .nd-status, .nd-privacy { font-size:13px; color:var(--nb-muted); }
+.nd-kind { justify-self:start; font-size:13px; color:#57dba0; padding:4px 9px; border-radius:5px; background:color-mix(in srgb,currentColor 9%,transparent); }
+.nd-event[data-kind=returned] .nd-kind { color:#82c6fb; }
+.nd-event[data-kind=ip_changed] .nd-kind { color:#d1b4fa; }
+.nd-event[data-kind=not_seen] .nd-kind { color:#f5bc69; }
+.nd-identity strong { font-weight:600; }
+.nd-address { display:block; color:var(--nb-muted); font:13px/1.6 Consolas,monospace; }
+.nd-actions { gap:4px; }
+.nd-actions .nb-action { font-size:13px; padding:6px 9px; border-color:transparent; color:var(--nb-accent); }
+.nd-actions .nb-action:hover { border-color:var(--nb-border); }
+.nd-footer { justify-content:space-between; border-top:1px solid var(--line); padding-top:13px; }
+.nd-privacy { margin-top:8px; }
+#day-details :focus-visible { outline:2px solid var(--nb-accent); outline-offset:1px; }
+@media(max-width:700px) {
+  .nd-event { grid-template-columns:68px minmax(0,1fr); gap:7px 12px; }
+  .nd-event time { grid-area:2 / 1; align-self:start; }
+  .nd-kind { grid-area:1 / 1; padding:4px 6px; }
+  .nd-identity { grid-area:1 / 2; }
+  .nd-actions { grid-area:2 / 2; }
+  .nd-actions .nb-action { padding:6px; min-height:40px; }
+  .nd-heading { gap:4px 8px; padding-top:12px; }
+  .nd-heading h3 { font-size:17px; }
+  .nd-heading time { font-size:13px; }
+  .nd-heading .nb-action { padding:6px; }
+  .nd-filters .nb-action { padding-inline:9px; min-height:40px; }
+}
+@media(max-width:425px) {
+  .nd-heading { display:grid; grid-template-columns:1fr auto; }
+  .nd-heading .nb-action { grid-area:1 / 2 / 3 / 3; }
+  .nd-event { grid-template-columns:1fr 1fr; }
+  .nd-event time { grid-area:1 / 2; justify-self:end; align-self:center; }
+  .nd-identity { grid-area:2 / 1 / auto / 3; }
+  .nd-actions { grid-area:3 / 1 / auto / 3; }
+  .nd-actions button { flex:1; }
+}

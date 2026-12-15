@@ -73,9 +73,21 @@ export function sampleActivity(span) {
     return {date, scans, changes, devices};
   });
   const days = records.slice(span), previousDays = records.slice(0,span);
-  const total = days.reduce((sum,d) => sum+d.changes,0);
-  const added = Math.floor(total*.16), returned = Math.floor(total*.38), moved = Math.floor(total*.14);
-  return {days, previousDays, changeKinds:{new:added, returned, ip_changed:moved, not_seen:total-added-returned-moved}};
+  // Assign a fixed event sequence from the end so a date has the same
+  // examples in both views. Only the counts are part of the shared report.
+  const sequence = ['new','returned','not_seen','returned','ip_changed','not_seen','new',
+    'returned','ip_changed','not_seen','returned','not_seen','new','returned','not_seen',
+    'not_seen','returned','returned','not_seen'];
+  const changeKinds = {new:0, returned:0, ip_changed:0, not_seen:0};
+  let i = 0;
+  for (const day of [...days].reverse()) {
+    day.sampleKinds = Array.from({length:day.changes}, () => {
+      const kind = sequence[i++ % sequence.length];
+      changeKinds[kind]++;
+      return kind;
+    });
+  }
+  return {days, previousDays, changeKinds};
 }
 
 // A single renderer is used by the desktop app, its tutorial and the standalone demo.
@@ -95,7 +107,7 @@ const maxChanges = ({current,previous}) => Math.max(1,...current.days.concat(pre
 const countLabel = day => day.scans ? `${day.changes} 条变化` : '无记录';
 const dateRange = period => `${period.start} — ${period.end}`;
 
-function renderChart(report, onReplay) {
+function renderChart(report, onReplay, onDetails) {
   const {current, previous, highlight, span} = report;
   const chart = element('section','nb-chart');
   const heading = element('div','nb-heading');
@@ -111,6 +123,11 @@ function renderChart(report, onReplay) {
   detailText.setAttribute('aria-live','polite');
   detail.append(detailText);
   let selected = highlight;
+  if (onDetails) {
+    const details = action('当天明细','details');
+    details.onclick = () => onDetails(selected);
+    detail.append(details);
+  }
   if (onReplay) {
     const replay = action('回看当天 →','replay');
     replay.onclick = () => onReplay(selected);
@@ -220,7 +237,7 @@ export function clearBrief(root) {
   root.replaceChildren();
 }
 
-export function renderBrief(root, data, {sample=false, onReplay} = {}) {
+export function renderBrief(root, data, {sample=false, onReplay, onDetails} = {}) {
   const report = makeBrief(data,sample);
   const {current,previous,kinds,span} = report;
   root.classList.add('ns-brief');
@@ -242,7 +259,7 @@ export function renderBrief(root, data, {sample=false, onReplay} = {}) {
   }
   root.append(totals);
   if (report.delta === null) root.append(element('div','nb-info',`${comparison(report)}。缺少记录的日期不计为零。`));
-  const chart = renderChart(report, onReplay);
+  const chart = renderChart(report, onReplay, onDetails);
   const breakdown = element('section','nb-breakdown');
   breakdown.append(element('strong','','本期变化构成'));
   const strip = element('div','nb-strip'), labels = element('div','nb-labels');

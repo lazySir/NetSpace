@@ -1,6 +1,7 @@
 import { clearBrief, renderBrief, sampleActivity } from './brief.js';
+import { openDayDetails } from './day-details.js';
 
-export function createActivity({ui, api, workspace, context}) {
+export function createActivity({ui, api, workspace, context, onTimeline}) {
   const dialog = ui.activity, trigger = ui['activity-open'];
   const body = ui['activity-body'], status = ui['activity-status'], brief = ui['activity-brief'];
   const end = ui['activity-end'], last = ui['activity-last'];
@@ -22,6 +23,23 @@ export function createActivity({ui, api, workspace, context}) {
     if (!dialog.open || key !== signature() || context().sample || !day?.scanId) return;
     dialog.close();
     workspace.showScan(day.scanId);
+  }
+  function details(day) {
+    const current = context();
+    const active = () => dialog.open && key === signature() && loaded?.days.includes(day);
+    if (!active() || !day?.scans) return;
+    const networkId = current.network;
+    openDayDetails({owner:dialog, day, networkId, sample:current.sample, active,
+      readPage: (kind, before, limit, search) => {
+        const query = new URLSearchParams({networkId, date:day.date, limit});
+        if (kind) query.set('kind', kind);
+        if (search) query.set('q', search);
+        if (before) query.set('before', before);
+        return api('/api/activity-day?' + query, {method:'GET'});
+      },
+      onTimeline: event => onTimeline(networkId,event),
+      onSnapshot: event => replay(event),
+    });
   }
   function renderCalendar(data) {
     const {days, groups} = data;
@@ -86,7 +104,8 @@ export function createActivity({ui, api, workspace, context}) {
       if (data.days.length !== span || (requestedEnd && data.days.at(-1).date !== requestedEnd)) {
         throw new Error('返回的日期与所选范围不匹配。');
       }
-      renderBrief(brief,data,{sample:current.sample,onReplay:current.sample ? null : i => replay(data.days[i])});
+      renderBrief(brief, data, {sample:current.sample, onDetails:i => details(data.days[i]),
+        onReplay:current.sample ? null : i => replay(data.days[i])});
       if (!current.sample) {
         end.value = data.days.at(-1).date;
         end.max = data.today;

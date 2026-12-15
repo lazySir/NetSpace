@@ -25,6 +25,14 @@ PROFILE_TEXT_LIMITS = {'alias': 80, 'notes': 1000, 'group': 40, 'tags': 120, 'ca
 PROFILE_ICONS = ('', 'monitor', 'router', 'tablet', 'laptop', 'phone', 'printer', 'drive', 'tv')
 SNAPSHOT_RETENTION = 500
 EVENT_RETENTION = 2000
+ACTIVITY_KINDS = ('new', 'returned', 'ip_changed', 'not_seen')
+
+
+def _local_stamp(value):
+    try:
+        return datetime.datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone()
+    except (ValueError, OverflowError, OSError):
+        return None
 
 
 def _json(value):
@@ -429,9 +437,8 @@ class NetworkStore:
         last_recorded = None
         latest = {}
         for row in rows:
-            try:
-                stamp = datetime.datetime.fromisoformat(row['scanned_at'].replace('Z', '+00:00')).astimezone()
-            except (ValueError, OverflowError, OSError):
+            stamp = _local_stamp(row['scanned_at'])
+            if stamp is None:
                 continue
             day = stamp.date().isoformat()
             if stamp.date() <= today and (last_recorded is None or day > last_recorded):
@@ -451,7 +458,7 @@ class NetworkStore:
         previous, current = periods[:days], periods[days:]
         for bucket in previous:
             del bucket['scanId']
-        kinds = dict.fromkeys(('new', 'returned', 'ip_changed', 'not_seen'), 0)
+        kinds = dict.fromkeys(ACTIVITY_KINDS, 0)
         for event in events:
             if event['scan_id'] in current_ids and event['kind'] in kinds:
                 kinds[event['kind']] += event['n']
@@ -459,6 +466,71 @@ class NetworkStore:
         return {'networkId': network_id, 'days': current, 'previousDays': previous,
                 'changeKinds': kinds, 'groups': groups.most_common(),
                 'today': today.isoformat(), 'lastRecorded': last_recorded}
+
+    def activity_day(self, network_id, day, limit=50, before=None, kind=None, search=''):
+        """Read changes attached to the same retained scans used by the local-day chart."""
+        if not isinstance(network_id, str) or not re.fullmatch(r'[0-9a-f]{32}', network_id):
+            raise ValueError('请选择有效的本地网络。')
+        try:
+            date = datetime.date.fromisoformat(day)
+            if date.isoformat() != day or date > datetime.date.today():
+                raise ValueError()
+        except (TypeError, ValueError):
+            raise ValueError('请选择有效的历史日期。') from None
+        if not isinstance(search, str) or len(search) > 120 or '\x00' in search:
+            raise ValueError('搜索内容最多 120 个字符。')
+        search = search.strip()
+        if kind is not None and kind not in ACTIVITY_KINDS:
+            raise ValueError('无效的变化类型。')
+        if type(limit) is not int or not 1 <= limit <= 200:
+            raise ValueError('记录数量必须在 1 到 200 之间。')
+        if before is not None and (type(before) is not int or not 0 < before < 2 ** 63):
+            raise ValueError('无效的明细游标。')
+        with self._lock:
+            if not self._connection.execute('SELECT 1 FROM networks WHERE id=?', (network_id,)).fetchone():
+                raise KeyError('网络不存在或已清理。')
+            scans = self._connection.execute(
+                'SELECT id, scanned_at, change_count FROM scans WHERE network_id=?', (network_id,)).fetchall()
+            selected = {}
+            for row in scans:
+                stamp = _local_stamp(row['scanned_at'])
+                if stamp and stamp.date() == date:
+                    selected[row['id']] = row['change_count']
+            changes = sum(selected.values())
+            kinds = dict.fromkeys(ACTIVITY_KINDS, 0)
+            events = []
+            matches = 0
+            if selected:
+                # At most 500 IDs. Count all retained kinds, independent of pagination and filters.
+                where = 'network_id=? AND scan_id IN (' + ','.join('?' for _ in selected) + ')'
+                params = [network_id, *selected]
+                for row in self._connection.execute('SELECT kind, COUNT(*) AS n FROM events WHERE ' +
+                                                    where + ' GROUP BY kind', params):
+                    if row['kind'] in kinds:
+                        kinds[row['kind']] = row['n']
+                if kind is not None:
+                    where += ' AND kind=?'
+                    params.append(kind)
+                else:
+                    where += ' AND kind IN (?,?,?,?)'
+                    params.extend(ACTIVITY_KINDS)
+                matches = kinds[kind] if kind else sum(kinds.values())
+                if search:
+                    # Literal substring search, including previous IPs. Never treat % or _ as wildcards.
+                    where += ' AND (instr(lower(name), lower(?)) OR instr(ip, ?) OR instr(previous_ip, ?))'
+                    params.extend([search] * 3)
+                    matches = self._connection.execute('SELECT COUNT(*) FROM events WHERE ' + where, params).fetchone()[0]
+                if before is not None:
+                    where += ' AND id < ?'
+                    params.append(before)
+                rows = self._connection.execute('SELECT * FROM events WHERE ' + where +
+                                                ' ORDER BY id DESC LIMIT ?', params + [limit + 1])
+                events = [self._event_record(row) for row in rows]
+        return {'networkId': network_id, 'date': day, 'scans': len(selected), 'changes': changes,
+                'lastScanId': max(selected, default=None),
+                'kinds': kinds, 'missing': max(0, changes - sum(kinds.values())), 'kind': kind,
+                'matches': matches, 'events': events[:limit],
+                'nextBefore': events[limit - 1]['id'] if len(events) > limit else None}
 
     def get_scan(self, scan_id):
         if isinstance(scan_id, int) and not 0 < scan_id < 2 ** 63:

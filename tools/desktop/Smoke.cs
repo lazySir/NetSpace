@@ -52,6 +52,9 @@ internal sealed partial class Window {
             await VerifyPixelDensity(core);
             await core.ExecuteScriptAsync("document.getElementById('activity-open').click()");
             if (await core.ExecuteScriptAsync("document.querySelectorAll('#activity-brief [data-bar]').length === 7 && !document.querySelector('#activity-brief [data-replay]')") != "true") throw new Exception("Sample report missing");
+            await core.ExecuteScriptAsync("document.querySelector('#activity-brief [data-details]').click()");
+            if (await core.ExecuteScriptAsync("document.querySelectorAll('#day-details[open] [data-event-id]').length === 7") != "true") throw new Exception("Sample event list missing");
+            await core.ExecuteScriptAsync("document.querySelector('#day-details [data-back]').click()");
             await core.ExecuteScriptAsync("document.querySelector('#activity [data-days=\"30\"]').click()");
             if (await core.ExecuteScriptAsync("document.querySelectorAll('#activity-brief [data-bar]').length === 30") != "true") throw new Exception("Report period did not change");
             await core.ExecuteScriptAsync("document.getElementById('activity-close').click()");
@@ -71,7 +74,7 @@ internal sealed partial class Window {
             showEvent.Set();
             await Task.Delay(600);
             if (!Visible || WindowState == FormWindowState.Minimized) throw new Exception("Restore failed");
-            File.WriteAllText("result.txt", "PASSED: per-monitor DPI, native drawing buffer, tray location, demo, 7/30-day brief, tray minimize, restore event, exit");
+            File.WriteAllText("result.txt", "PASSED: per-monitor DPI, native drawing buffer, tray location, demo, day details, 7/30-day brief, tray minimize, restore event, exit");
             menu.Items["exit"].PerformClick();
         } catch (Exception error) { File.WriteAllText("result.txt", error.ToString()); result = 3; Close(); }
     }

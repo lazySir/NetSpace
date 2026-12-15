@@ -1,4 +1,5 @@
 """Run a QA-only desktop build against synthetic APIs, without enumerating adapters."""
+import argparse
 import subprocess
 import tempfile
 import threading
@@ -12,6 +13,9 @@ from network_store import NetworkStore
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--compare-browser', action='store_true')
+    args = parser.parse_args()
     output = ROOT / 'artifacts' / 'desktop-qa'
     output.mkdir(exist_ok=True, parents=True)
     log = output / 'result.txt'
@@ -36,6 +40,9 @@ def main():
                 if (output / 'display.json').exists():
                     print((output / 'display.json').read_text())
                 assert code == 0 and summary.startswith('PASSED')
+                if args.compare_browser:
+                    subprocess.run(['node', 'tools/ui_desktop_compare.cjs', str(server.server_port)],
+                                   cwd=str(ROOT), check=True)
             finally:
                 server.shutdown()
 

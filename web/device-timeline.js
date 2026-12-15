@@ -44,7 +44,9 @@ export function createDeviceTimeline({ ui, api, readContext }) {
   function eventCard(event) {
     const item = node('li', 'timeline-event'); item.dataset.eventId = event.id; item.dataset.eventKind = event.kind;
     const heading = node('div', 'timeline-event-heading');
-    heading.append(node('strong', '', KIND_LABELS[event.kind]));
+    const selected = event.id === target?.anchor;
+    if (selected) item.setAttribute('aria-current','true');
+    heading.append(node('strong', '', (selected ? '所选变化 · ' : '') + KIND_LABELS[event.kind]));
     const time = node('time', '', stamp(event.occurredAt));
     if (typeof event.occurredAt === 'string') time.dateTime = event.occurredAt;
     heading.append(time); item.append(heading);
@@ -60,6 +62,7 @@ export function createDeviceTimeline({ ui, api, readContext }) {
     return item;
   }
   function render() {
+    ui['timeline-refresh'].textContent = target?.anchor ? '查看最新记录' : '刷新本地记录';
     ui['timeline-refresh'].disabled = unavailable() || loading || !target;
     ui['timeline-more'].disabled = unavailable() || loading || !target;
     ui['timeline-more'].hidden = nextBefore === null;
@@ -69,7 +72,8 @@ export function createDeviceTimeline({ ui, api, readContext }) {
     ui['timeline-error'].textContent = error; ui['timeline-error'].hidden = !error;
     ui['timeline-empty'].hidden = loading || Boolean(events.length) || Boolean(error) || !device;
     ui['timeline-summary'].textContent = loading ? events.length ? '正在读取更早的本地变化记录…' : '正在读取这台设备的本地档案与变化记录…'
-      : error ? '读取未完成，点击“刷新本地记录”或重试加载更早记录。'
+      : error ? '读取未完成，请重新打开或查看最新记录。'
+        : target?.anchor ? '从所选变化往前查看 · 已显示 ' + events.length + ' 条记录'
         : device ? '已显示 ' + events.length + ' 条变化记录 · 从新到旧' + (nextBefore === null ? ' · 已到现有记录末尾' : '') : '';
     if (!device) return;
     ui['timeline-target-name'].textContent = device.profile?.alias || device.hostname || '网络设备';
@@ -96,7 +100,9 @@ export function createDeviceTimeline({ ui, api, readContext }) {
   }
   async function load(earlier = false) {
     if (loading || !target || unavailable()) return;
-    const before = earlier ? nextBefore : null;
+    // The cursor is exclusive, so the chosen change becomes the first item even
+    // if hundreds of updates have arrived since that day.
+    const before = earlier ? nextBefore : target.anchor ? target.anchor + 1 : null;
     if (earlier && before === null) return;
     const request = ++generation; error = ''; loading = true;
     if (!earlier) { events = []; nextBefore = null; device = null; }
@@ -107,16 +113,27 @@ export function createDeviceTimeline({ ui, api, readContext }) {
       // Every view owns its read, even if an older opening is still waiting.
       const data = await api(path, { method: 'GET' });
       if (!currentRequest(request)) return;
-      validate(data, before); device = data.device; events = earlier ? events.concat(data.events) : data.events; nextBefore = data.nextBefore;
+      validate(data, before);
+      if (!earlier && target.anchor && data.events[0]?.id !== target.anchor)
+        throw new Error('所选变化已不在保留范围内。');
+      device = data.device;
+      events = earlier ? events.concat(data.events) : data.events;
+      nextBefore = data.nextBefore;
     } catch (failure) {
       if (currentRequest(request)) error = '读取设备时间线失败：' + failure.message;
     } finally {
-      if (currentRequest(request)) { loading = false; render(); }
+      if (currentRequest(request)) {
+        loading = false;
+        render();
+        if (!earlier && target.anchor && !error)
+          ui['timeline-list'].firstElementChild?.scrollIntoView({block:'nearest'});
+      }
     }
   }
-  function openRecord(networkId, record) {
+  function openRecord(networkId, record, anchor = null) {
     if (unavailable() || !validIdentity(networkId) || !validIdentity(record?.deviceKey)) return;
-    clear(); target = { networkId, deviceKey: record.deviceKey }; originContext = contextKey();
+    if (anchor !== null && (!validId(anchor) || !validId(anchor+1))) return;
+    clear(); target = { networkId, deviceKey: record.deviceKey, anchor }; originContext = contextKey();
     returnFocus = document.activeElement;
     ui['timeline-target-name'].textContent = '正在读取档案…';
     for (const id of ['timeline-target-ip', 'timeline-target-mac', 'timeline-first-seen', 'timeline-last-seen', 'timeline-presence']) ui[id].textContent = '—';
@@ -138,7 +155,10 @@ export function createDeviceTimeline({ ui, api, readContext }) {
   ui['device-timeline-open'].addEventListener('click', () => {
     const current = context(); openRecord(current.result?.networkId, current.device);
   });
-  ui['timeline-refresh'].addEventListener('click', () => load());
+  ui['timeline-refresh'].addEventListener('click', () => {
+    if (target) target.anchor = null;
+    load();
+  });
   ui['timeline-more'].addEventListener('click', () => load(true));
   ui['timeline-close'].addEventListener('click', close);
   ui['timeline-dismiss'].addEventListener('click', close);
