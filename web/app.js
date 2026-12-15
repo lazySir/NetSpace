@@ -487,8 +487,9 @@ workspace = createWorkspace({
 });
 layout = createLayout(ui, () => ({ result: activeResult(), source: demo ? 'demo' : workspace.replayResult ? 'history' : 'current', disabled: stopped || booting, revision: realState.dataRevision }));
 activity = createActivity({ui, api, workspace, context: () => ({
-  disabled: stopped || demo || booting, revision: realState.dataRevision,
-  network: workspace.selectedNetwork, label: ui['network-filter'].selectedOptions[0]?.textContent,
+  disabled: stopped || booting, sample: demo, revision: realState.dataRevision,
+  network: demo ? null : workspace.selectedNetwork,
+  label: demo ? '虚构示例 · 固定日期，不读取已保存的网络' : ui['network-filter'].selectedOptions[0]?.textContent,
 })});
 dataCleanup = createDataCleanup({
   ui, api, showToast, isStopped: () => stopped, isBooting: () => booting,

@@ -9,6 +9,7 @@ const english = {
   '手动检查时仅向 GitHub 查询版本，不发送设备档案，也不会自动安装。':'A manual check contacts GitHub for the release version. No profiles are sent or updates installed.',
   '检查更新':'Check for updates','打开发布页':'View releases',
   '局域网视界':'Network atlas','选择网络适配器':'Network adapter','偏好设置':'Preferences','2D 分组图':'2D layout','变化看板':'Trends',
+  '变化简报':'Summary','趋势与日历':'Calendar','截至':'Until','今天':'Today',
   '你的网络，尽在视界。':'Your network at a glance','发现身边的设备，探索它们的网络关系。':'Explore devices and their connections on this computer.',
   '本机运行':'Local','演示模式':'Demo','当前为演示模式':'Demo mode','以下设备均为虚构数据，不代表当前局域网。':'Fictional devices only.',
   '返回真实网络':'Exit demo','正在回看历史快照':'Snapshot replay','返回当前网络 →':'Back to current →','定时发现':'Schedule',
@@ -29,7 +30,7 @@ const english = {
   '备份恢复预览':'Backup preview','模拟空间 · 真实设备':'Simulated layout','拖动旋转 · 滚轮缩放 · 点击设备查看':'Drag to rotate · Scroll to zoom · Click a device',
   '网络变化看板':'Network trends','设备分组图':'Device groups','返回 3D':'Back to 3D','按分组重排':'Group devices','保存布局':'Save layout','导出高清 PNG':'Export PNG',
   '最新一次发现':'Latest snapshot','提醒已开启':'Alerts on','提醒已静音':'Muted','启动定时':'Start timer','尚未开启':'Off','启用桌面提醒':'Desktop alerts',
-  '最近一次发现的设备分组':'Groups in last snapshot','每日设备数':'Daily device count','当天最后一份快照':'End-of-day snapshot',
+  '当前设备分组':'Current groups','按最近一次记录，不随截止日期切换':'Latest record, independent of end date','每日设备数':'Daily device count','当天最后一份快照':'End-of-day snapshot',
   '7 天':'7 days','30 天':'30 days','记录所属网络':'Saved network','清理本地数据':'Clear data','连线为同网段关系推断':'Inferred connections',
 };
 const dynamicIds = ['scan-button-text','monitor-toggle','monitor-status','mute-toggle','desktop-notifications-toggle','scene-motion-status','scene-empty-title','scene-hint','profile-save','backup-button'];

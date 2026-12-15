@@ -19,6 +19,7 @@ class ReleaseSiteTests(unittest.TestCase):
             self.assertNotIn('/api/', html)
             for name in ('index.html', 'NetSpace-Demo.html'):
                 content = (root / name).read_text('utf-8')
+                self.assertIn('id="try-brief"', content, 'The sample report needs an accessible entry point')
                 self.assertIn('NetSpace-Setup-x64.msi', content)
                 self.assertIn('NetSpace-Windows-x64.zip', content)
 

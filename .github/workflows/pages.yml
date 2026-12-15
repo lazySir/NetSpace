@@ -32,7 +32,8 @@ jobs:
         run: |
           $html = Get-Content dist/static-site/index.html -Raw
           $script = Get-Content dist/static-site/assets/static-demo.js -Raw
-          if (($html + $script) -match '/api/|app\.js|api\.js|device-check\.js|workspace\.js|fetch\(|XMLHttpRequest|WebSocket') {
+          $brief = Get-Content dist/static-site/assets/brief.js -Raw
+          if (($html + $script + $brief) -match '/api/|app\.js|api\.js|device-check\.js|workspace\.js|fetch\(|XMLHttpRequest|WebSocket') {
             throw 'Static demo includes a local API or network-capable application module.'
           }
           if (-not (Test-Path dist/static-site/vendor/three.module.js) -or -not (Test-Path dist/static-site/vendor/OrbitControls.js)) {

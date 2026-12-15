@@ -107,8 +107,21 @@ async function run() {
   }
   globalThis.document = { activeElement: null, createElement: () => new Element() };
   globalThis.window = {};
-  test('production state.monitor avoids the duplicate settings read and archives still refresh each round', async () => {
-    const h = harness(); try { await h.workspace.initialize(); await h.workspace.initialize(); assert.equal(h.calls.filter(call => call.url === '/api/monitor').length, 0); assert.equal(h.calls.filter(call => call.url.startsWith('/api/devices?')).length, 2); assert.equal(h.ui['monitor-toggle'].textContent, '开始定时'); } finally { h.workspace.destroy(); }
+  function assertArchiveReads(calls, rounds) {
+    for (const part of ['history', 'events']) {
+      assert.equal(calls.filter(call => call.url.startsWith(`/api/${part}?`)).length, rounds, part);
+    }
+    assert.equal(calls.filter(call => call.url.startsWith('/api/devices?')).length, 0,
+      'the paged device archive is loaded on demand, not on a workspace refresh');
+  }
+  test('production state.monitor avoids duplicate settings reads and only history and events refresh', async () => {
+    const h = harness();
+    try {
+      await h.workspace.initialize(); await h.workspace.initialize();
+      assert.equal(h.calls.filter(call => call.url === '/api/monitor').length, 0);
+      assertArchiveReads(h.calls, 2);
+      assert.equal(h.ui['monitor-toggle'].textContent, '开始定时');
+    } finally { h.workspace.destroy(); }
   });
   test('missing, malformed or failed state falls back to the settings endpoint', async () => {
     for (const state of [makeState(undefined), makeState(null), makeState({}), makeState([]), makeState('invalid'), new Error('state unavailable')]) {
@@ -143,7 +156,7 @@ async function run() {
   });
   test('cleanup revision changes discard older catalogue data', async () => {
     let held = null; const h = harness(url => url === '/api/state' && held ? held.promise : undefined);
-    try { await h.workspace.initialize(); held = deferred(); const refresh = h.workspace.initialize(); await flush(); h.workspace.observeState({ ...makeState(defaultMonitor()), dataRevision: 1, result: null }); held.resolve(makeState(defaultMonitor())); await refresh; assert.equal(h.calls.filter(call => call.url.startsWith('/api/devices?')).length, 1); assert.equal(h.ui['network-filter'].children.length, 1); assert.equal(h.ui['network-filter'].children[0].textContent, '尚无本地记录'); } finally { h.workspace.destroy(); }
+    try { await h.workspace.initialize(); held = deferred(); const refresh = h.workspace.initialize(); await flush(); h.workspace.observeState({ ...makeState(defaultMonitor()), dataRevision: 1, result: null }); held.resolve(makeState(defaultMonitor())); await refresh; assertArchiveReads(h.calls, 1); assert.equal(h.ui['network-filter'].children.length, 1); assert.equal(h.ui['network-filter'].children[0].textContent, '尚无本地记录'); } finally { h.workspace.destroy(); }
   });
   test('a surviving network reload after external cleanup does not reuse pending prior-generation archive reads', async () => {
     let holdArchive = false, revision = 0, latestRefresh;
@@ -161,7 +174,8 @@ async function run() {
     try {
       await h.workspace.initialize(); holdArchive = true;
       h.ui['network-filter'].value = 'test-network'; h.ui['network-filter'].listeners.change(); await flush();
-      assert.equal(held.size, 3, 'the old network selection has three archive reads in flight');
+      assert.equal(held.size, 2, 'only history and events should be in flight');
+      assertArchiveReads(h.calls, 2);
       revision = 1; await h.workspace.initialize();
       latestRefresh = h.workspace.initialize(); await flush();
       for (const url of held.keys()) assert.equal(h.calls.filter(call => call.url === url).length, 3, 'the new data generation must fetch its own ' + url);

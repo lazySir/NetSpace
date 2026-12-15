@@ -34,7 +34,7 @@ from web_header_check import CHECKS_BY_SCHEME, check_http_headers
 from camera_check import CAMERA_PORTS, check_camera_services
 
 
-VERSION = '2.0.0'
+VERSION = '2.1.0'
 DEVICE_CHECK_FRESH_SECONDS = 300
 RESOURCE_ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
 WEB_ROOT = RESOURCE_ROOT / 'web'
@@ -651,6 +651,8 @@ class ScanState:
 
 class NetSpaceServer(ThreadingHTTPServer):
     daemon_threads = True
+    # A page reload can queue more local module requests than the default five.
+    request_queue_size = 64
     allow_reuse_address = False
 
     def __init__(self, address, state):
@@ -813,9 +815,17 @@ class RequestHandler(BaseHTTPRequestHandler):
             if path == '/api/networks':
                 data = {'networks': store.list_networks()}
             elif path == '/api/activity':
-                if set(query) != {'networkId', 'days'} or query['days'][0] not in ('7', '30'):
+                if set(query) - {'end'} != {'networkId', 'days'} or query['days'][0] not in ('7', '30'):
                     raise ValueError('请选择网络和 7 天或 30 天。')
-                data = store.activity(network_id, int(query['days'][0]))
+                end = None
+                if 'end' in query:
+                    try:
+                        end = datetime.date.fromisoformat(query['end'][0])
+                        if end.isoformat() != query['end'][0]:
+                            raise ValueError()
+                    except ValueError:
+                        raise ValueError('请选择有效的截止日期。') from None
+                data = store.activity(network_id, int(query['days'][0]), end=end)
             elif path == '/api/history':
                 data = {'scans': store.list_scans(network_id, limit)}
             elif path.startswith('/api/history/'):

@@ -2,8 +2,10 @@ import importlib
 import base64
 import hashlib
 import json
+from contextlib import ExitStack
 from pathlib import Path
 import re
+import socket
 import sqlite3
 import tempfile
 import threading
@@ -259,6 +261,30 @@ class LocalServerTests(unittest.TestCase):
         self.assertEqual(terminal['runId'], started['runId'])
         self.assertEqual(len(self.check_calls), 1)
 
+    def test_activity_end_date_replays_local_calendar_and_rejects_invalid_ranges(self):
+        from datetime import date, timedelta
+        old = date(2020, 2, 29)
+        saved = self.save_check_snapshot(scanned_at=old.isoformat()+'T15:00:00')
+        net = saved['networkId']
+        path = '/api/activity?networkId=' + net + '&days=7'
+        status, data = self.request(path)
+        self.assertEqual(status, 200)
+        self.assertEqual(data.get('lastRecorded'), old.isoformat())
+        self.assertEqual(data['today'], date.today().isoformat())
+        self.assertTrue(all(d['scans'] == 0 for d in data['days']))
+        status, data = self.request(path + '&end=2020-02-29')
+        self.assertEqual(status, 200)
+        self.assertEqual(data['days'][0]['date'], '2020-02-23')
+        self.assertEqual(data['days'][-1]['scanId'], saved['scanId'])
+        self.assertEqual(data['previousDays'][-1]['date'], '2020-02-22')
+        self.assertNotIn('TEST-PEER', json.dumps(data))
+        for suffix in ('&end=2020-02-30', '&end=2020-2-29', '&end=0001-01-01', '&end=20200301',
+                       '&end=', '&end=2020-01-01&end=2020-02-01', '&start=2020-01-01',
+                       '&end=' + (date.today()+timedelta(days=1)).isoformat()):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(self.request(path + suffix)[0], 400)
+        self.assertEqual(self.calls, [])
+
     def test_release_check_is_manual_and_accepts_only_confirmation(self):
         with mock.patch.object(self.app, 'check_release') as check:
             origin = {'Origin': self.base}
@@ -270,7 +296,7 @@ class LocalServerTests(unittest.TestCase):
                 self.assertEqual(self.request(path, body, origin)[0], 400)
             self.assertEqual(self.request(path+'?x=1', {'confirmed': True}, origin)[0], 400)
             check.assert_not_called()
-            check.return_value = {'current': '2.0.0', 'latest': '2.0.1', 'available': True}
+            check.return_value = {'current': '2.1.0', 'latest': '2.1.1', 'available': True}
             self.assertEqual(self.request(path, {'confirmed': True}, origin), (200, check.return_value))
             check.assert_called_once_with(self.app.VERSION)
             check.side_effect = self.app.UpdateUnavailable('private details')
@@ -281,7 +307,7 @@ class LocalServerTests(unittest.TestCase):
     def test_interfaces_and_initial_state(self):
         status, health = self.request('/api/health')
         self.assertEqual(status, 200)
-        self.assertEqual(health['version'], '2.0.0')
+        self.assertEqual(health['version'], '2.1.0')
         status, body = self.request('/api/interfaces')
         self.assertEqual(status, 200)
         self.assertEqual(body['interfaces'][0]['id'], '7')
@@ -690,6 +716,14 @@ class LocalServerTests(unittest.TestCase):
 
     def test_same_origin_request_is_accepted(self):
         self.assertEqual(self.request('/api/scan', {'interfaceId': '7'}, {'Origin': self.base})[0], 202)
+
+    def test_local_page_reload_can_queue_two_bursts_of_assets(self):
+        # Pause accept() so this test doesn't depend on thread scheduling speed.
+        # A reload can overlap the previous six browser connections.
+        self.server.shutdown()
+        with ExitStack() as clients:
+            for _ in range(12):
+                clients.enter_context(socket.create_connection(self.server.server_address, timeout=1))
 
     def test_static_resources_cannot_escape_web_root(self):
         self.assertEqual(self.request('/%2e%2e/app.py')[0], 404)

@@ -11,25 +11,31 @@ async function run() {
   try {
     const page = await browser.newPage({ viewport: {width: 1500,height: 1130},reducedMotion:'reduce' });
     const errors = [];
-    let updateRequests = 0;
+    let updateRequests = 0, historyReads = 0;
     page.on('pageerror', e=>errors.push(e.message));
-    page.setDefaultTimeout(6500);
+    page.setDefaultTimeout(15000);
+    // The app polls the local service. Wait for the UI we need, not a quiet network.
+    page.on('requestfailed', req => {
+      const reason = req.failure()?.errorText;
+      if (reason !== 'net::ERR_ABORTED') console.warn('Request failed:', new URL(req.url()).pathname, reason);
+    });
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
+      if (url.pathname === '/api/activity') historyReads++;
       if (url.origin === base && url.pathname === '/api/updates') {
         const req = route.request();
         assert.equal(req.method(), 'POST');
         assert.deepEqual(req.postDataJSON(), {confirmed:true});
         updateRequests++;
         if (updateRequests === 1) return route.fulfill({status:503,json:{error:'offline'}});
-        return route.fulfill({json:{current:'2.0.0',latest:'2.10.0',available:true}});
+        return route.fulfill({json:{current:'2.1.0',latest:'2.10.0',available:true}});
       }
       if (url.origin !== base || route.request().method() !== 'GET' && !['/api/profile','/api/backup-preview'].includes(url.pathname)) {
         errors.push(url.pathname); return route.abort();
       }
       return route.continue();
     });
-    await page.goto(base, {waitUntil:'networkidle'});
+    await page.goto(base, {waitUntil:'domcontentloaded'});
     await page.waitForSelector('.device-row');
     assert.equal(await page.locator('#welcome').isVisible(), false, 'existing snapshot stays unobstructed');
     await page.route('**/api/state', async route => {
@@ -37,14 +43,14 @@ async function run() {
       const saved = await response.json();
       await route.fulfill({json:{...saved,status:'idle',result:null}});
     });
-    await page.reload({waitUntil:'networkidle'});
+    await page.reload({waitUntil:'domcontentloaded'});
     await page.waitForSelector('#welcome:not([hidden])');
     assert.equal(await page.locator('#welcome').isVisible(), true, 'first idle view shows quick start');
     await page.locator('#welcome').screenshot({path:image('welcome')});
     await page.setViewportSize({width:320,height:850});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
     await page.click('#welcome-skip');
-    await page.reload({waitUntil:'networkidle'});
+    await page.reload({waitUntil:'domcontentloaded'});
     await page.waitForSelector('#scene-demo-button:visible');
     assert.equal(await page.locator('#welcome').isVisible(), false);
     await page.click('#preferences-open');
@@ -54,10 +60,22 @@ async function run() {
     await page.click('#welcome-demo');
     assert.equal(await page.getAttribute('#demo-toggle','aria-checked'),'true');
     assert.equal(await page.locator('#welcome').isVisible(),false);
+    const readsBeforeDemo = historyReads;
+    assert.ok(await page.isEnabled('#activity-open'), 'the introductory demo provides a fictional report');
+    await page.click('#activity-open');
+    await page.waitForSelector('#activity-brief [data-bar]');
+    assert.match(await page.textContent('#activity-brief'), /虚构示例/);
+    assert.ok(await page.isHidden('#activity-brief [data-replay]'));
+    assert.ok(await page.isHidden('#activity-calendar-tab'));
+    await page.click('[data-days="30"]');
+    assert.equal(await page.locator('#activity-brief [data-bar]').count(),30);
+    assert.equal(historyReads,readsBeforeDemo, 'sample reports never request saved data');
+    assert.ok(await page.locator('#activity').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await page.keyboard.press('Escape');
     await page.click('#leave-demo');
     await page.setViewportSize({width:1500,height:1130});
     await page.unroute('**/api/state');
-    await page.reload({waitUntil:'networkidle'});
+    await page.reload({waitUntil:'domcontentloaded'});
     await page.locator('.device-row').filter({hasText:'Studio Tablet'}).click();
     await page.fill('#profile-alias','工作室绘图板');
     await page.fill('#profile-category','平板');
@@ -71,7 +89,8 @@ async function run() {
     assert.equal(await page.locator('.device-row').count(),1);
     await page.locator('#profile-form').scrollIntoViewIfNeeded();
     await page.locator('#profile-form').screenshot({path:image('profile')});
-    await page.reload({waitUntil:'networkidle'});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.locator('.device-row').filter({hasText:'绘图板'}).waitFor();
     await page.fill('#device-search','平板');
     await page.locator('.device-row').filter({hasText:'绘图板'}).click();
     assert.equal(await page.inputValue('#profile-tags'),'设计、共享');
@@ -84,6 +103,86 @@ async function run() {
     await page.locator('#backup-preview').screenshot({path:image('backup-preview')});
     await page.click('#backup-dismiss');
     await page.click('#activity-open');
+    const report=page.locator('#activity-brief');
+    await report.locator('[data-bar]').first().waitFor();
+    assert.equal(await report.locator('[data-bar]').count(),7);
+    assert.match(await report.textContent(), /记录不全/);
+    assert.equal(await report.locator('[data-bar][aria-pressed=true]').count(),1);
+    assert.ok(await report.locator('[data-replay]').isEnabled());
+    assert.equal(await page.locator('#activity-end').count(),1,'report should support a historical end date');
+    const originalEnd=await page.inputValue('#activity-end');
+    // A late reply for 30 days must not replace the subsequently selected week.
+    let resolveOld;
+    const paused = new Promise(resolve => {resolveOld = resolve;});
+    const requested = page.waitForRequest(req => req.url().includes('/api/activity?') && req.url().includes('days=30'));
+    await page.route('**/api/activity?*', async route => {
+      const response = await route.fetch();
+      await paused;
+      await route.fulfill({response});
+    },{times:1});
+    await page.click('[data-days="30"]');
+    await requested;
+    assert.ok(await report.isHidden());
+    await page.click('[data-days="7"]');
+    await report.locator('[data-bar]').first().waitFor();
+    const arrived = page.waitForResponse(res=>res.url().includes('days=30'));
+    resolveOld();
+    await (await arrived).finished();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    assert.equal(await report.locator('[data-bar]').count(),7);
+    await page.click('#activity-earlier');
+    await report.locator('[data-bar]').first().waitFor();
+    const olderEnd=await page.inputValue('#activity-end');
+    assert.equal(Date.parse(originalEnd)-Date.parse(olderEnd),7*86400000);
+    assert.match(await report.textContent(),new RegExp(olderEnd));
+    await page.click('#activity-later');
+    await report.locator('[data-bar]').first().waitFor();
+    assert.ok(await page.isDisabled('#activity-later'));
+    await page.setViewportSize({width:320,height:850});
+    const fitsDialog = () => page.locator('#activity, #activity-period').evaluateAll(
+      elements => elements.every(el => el.scrollWidth <= el.clientWidth));
+    assert.ok(await fitsDialog(), 'the date controls fit the narrow history view');
+    await page.fill('#activity-end','2002-03-04');
+    await page.locator('#activity-last:visible').waitFor();
+    assert.ok(await report.locator('[data-export]').count()===0);
+    assert.ok(await fitsDialog(), 'the empty period and jump link fit at 320px');
+    await page.setViewportSize({width:1500,height:1130});
+    await page.locator('#activity').screenshot({path:image('brief-empty')});
+    await page.click('#activity-last');
+    await report.locator('[data-bar]').first().waitFor();
+    assert.equal(await page.inputValue('#activity-end'),originalEnd);
+    await report.locator('[data-bar][aria-pressed=true]').press('Home');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await report.locator('[data-bar]').nth(3).getAttribute('aria-pressed'),'true','skip a missing day');
+    await page.click('#activity-earlier');
+    await report.locator('[data-bar]').first().waitFor();
+    await page.click('#activity-today');
+    await report.locator('[data-bar]').first().waitFor();
+    await page.mouse.move(0,0);
+    await page.locator('#activity').screenshot({path:image('brief')});
+    const downloadReport = page.waitForEvent('download');
+    await report.locator('[data-export]').click();
+    const png = await downloadReport;
+    assert.match(png.suggestedFilename(),/^NetSpace-7d-\d{4}-\d{2}-\d{2}\.png$/);
+    await png.saveAs(image('brief-export'));
+    const fileData=fs.readFileSync(image('brief-export'));
+    assert.equal(fileData.readUInt32BE(16),1600);
+    assert.equal(fileData.readUInt32BE(20),1000);
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copiedBrief=text;}}}));
+    await report.locator('[data-copy]').click();
+    const text=await page.evaluate(()=>window.copiedBrief);
+    assert.match(text,/6\/7 天有记录/);
+    assert.doesNotMatch(text,/192\.0|工作室|绘图板|基础设施|02:00:|虚构示例/);
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined}));
+    await report.locator('[data-copy]').click();
+    assert.equal(await report.locator('textarea:visible').inputValue(),text);
+    await report.locator('[data-bar]').last().click();
+    await report.locator('[data-replay]').click();
+    await page.waitForSelector('#replay-banner');
+    await page.click('#return-current');
+    await page.click('#activity-open');
+    await page.click('#activity-calendar-tab');
     await page.waitForSelector('#activity-bars button');
     assert.equal(await page.locator('#activity-bars button').count(),7);
     assert.equal(await page.locator('#activity-bars button:disabled').count(),1);
@@ -123,7 +222,8 @@ async function run() {
     await page.waitForSelector('#app-version:not(:empty)');
     await page.locator('#preferences').screenshot({path:image('preferences')});
     await page.keyboard.press('Escape');
-    await page.reload({waitUntil:'networkidle'});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.waitForSelector('.device-row');
     assert.equal(await page.locator('html').getAttribute('data-theme'),'ocean');
     assert.equal(await page.locator('html').getAttribute('data-density'),'focus');
     assert.equal(await page.locator('#tab-devices').textContent(),'Devices');
@@ -139,7 +239,7 @@ async function run() {
     await page.click('#preferences-open');
     assert.equal(updateRequests, 0, 'no update lookup on startup, language changes or opening settings');
     await page.waitForSelector('#app-version:not(:empty)');
-    assert.equal(await page.textContent('#app-version'), 'v2.0.0');
+    assert.equal(await page.textContent('#app-version'), 'v2.1.0');
     assert.equal(await page.getAttribute('#release-page','href'), 'https://github.com/lazySir/NetSpace/releases/latest');
     await page.selectOption('#pref-theme','forest');
     await page.locator('#preferences').screenshot({path:image('updates')});
@@ -152,7 +252,7 @@ async function run() {
     await page.setViewportSize({width:320,height:850});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
     assert.deepEqual(errors,[]);
-    console.log('PASS: local feature flows and screenshot fixtures, isolated network and 320px');
+    console.log('PASS: 7/30-day reports, date navigation, stale responses, PNG and clipboard privacy, local feature flows and screenshot fixtures, isolated network and 320px');
   } finally { await browser.close(); }
 }
 run().catch(e=>{console.error(e); process.exitCode=1;});

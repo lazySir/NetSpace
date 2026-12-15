@@ -24,6 +24,54 @@ class ActivityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.activity(self.key, 8)
 
+    def test_adjacent_periods_preserve_missing_days_zero_changes_and_latest_local_snapshot(self):
+        # Naive timestamps mean wall-clock time on the host, in every test timezone.
+        self.store.record_scan(scan(peer(), at='2026-11-30T23:59:59'))
+        self.store.record_scan(scan(peer(), at='2026-12-01T00:00:00'))
+        self.store.record_scan(scan(at='2026-12-07T23:59:59'))
+        self.store.record_scan(scan(peer(), at='2026-12-07T08:30:00'))
+        self.store.record_scan(scan(at='2026-12-07T12:00:00', adapter_mac='02:11:22:33:44:55',
+                                    gateway_mac='02:11:22:33:44:56'))
+        self.store.record_scan(scan(at='2026-12-15T00:00:00'))
+        data = self.store.activity(self.key, 7, date(2026, 12, 14))
+        self.assertIn('previousDays', data)
+        prev = data['previousDays']
+        self.assertEqual(len(prev), 7)
+        self.assertEqual(prev[0], dict(date='2026-12-01', devices=2, changes=0, scans=1))
+        self.assertEqual(prev[1], dict(date='2026-12-02', devices=None, changes=0, scans=0))
+        self.assertEqual(prev[-1], dict(date='2026-12-07', devices=1, changes=2, scans=2))
+        self.assertEqual(sum(d['scans'] for d in data['days']), 1)
+        self.assertEqual(data['days'][0]['date'], '2026-12-08')
+        self.assertEqual(data['days'][-1]['date'], '2026-12-14')
+
+    def test_previous_month_window_crosses_leap_day_without_inventing_records(self):
+        data = self.store.activity(self.key, 30, date(2024, 3, 30))
+        self.assertIn('previousDays', data)
+        previous = data['previousDays']
+        self.assertEqual(len(previous), 30)
+        self.assertEqual((previous[0]['date'], previous[-1]['date']), ('2024-01-31', '2024-02-29'))
+        self.assertEqual(data['days'][0]['date'], '2024-03-01')
+        self.assertTrue(all(day['devices'] is None and not day['scans'] for day in previous + data['days']))
+
+    def test_change_types_are_scoped_to_retained_snapshots_and_explain_pruned_events(self):
+        from unittest.mock import patch
+        end = date(2026, 12, 14)
+        # Removal, then the same device returning at a new address, plus a new device.
+        self.store.record_scan(scan(at='2026-12-10T11:00:00'))
+        self.store.record_scan(scan(peer(ip='192.168.50.31'),
+                                    peer(ip='192.168.50.41', mac='02:CC:00:00:00:03'), at='2026-12-11T10:00:00'))
+        self.store.record_scan(scan(at='2026-12-01T11:00:00'))
+        types = self.store.activity(self.key, 7, end).get('changeKinds')
+        self.assertEqual(types, dict(new=1, returned=1, ip_changed=1, not_seen=1, other=0))
+        with patch('network_store.EVENT_RETENTION', 1):
+            self.store.record_scan(scan(peer(), at='2026-12-12T10:00:00'))
+        partial = self.store.activity(self.key, 7, end)
+        self.assertEqual(sum(d['changes'] for d in partial['days']), 6)
+        self.assertEqual(partial['changeKinds'], dict(new=0, returned=0, ip_changed=1, not_seen=0, other=5))
+        with patch('network_store.SNAPSHOT_RETENTION', 1):
+            self.store.record_scan(scan(peer(), at='2026-12-13T10:00:00'))
+        self.assertEqual(sum(self.store.activity(self.key, 7, end)['changeKinds'].values()), 0)
+
     def test_preview_backup_integrity_shape_counts_and_input_bounds(self):
         import sqlite3, tempfile
         from pathlib import Path

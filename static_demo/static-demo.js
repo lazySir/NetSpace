@@ -1,4 +1,21 @@
 import { createNetworkScene } from '../scene.js';
+import { clearBrief, renderBrief, sampleActivity } from './brief.js';
+
+const briefDialog = document.getElementById('sample-brief');
+const briefBody = document.getElementById('sample-content');
+const ranges = briefDialog.querySelectorAll('[data-days]');
+function showSample(days) {
+  for (const button of ranges) button.setAttribute('aria-pressed', String(+button.dataset.days === days));
+  renderBrief(briefBody, sampleActivity(days), {sample:true});
+}
+for (const button of ranges) button.onclick = () => showSample(+button.dataset.days);
+document.getElementById('try-brief').onclick = () => {
+  showSample(7);
+  briefDialog.showModal();
+  briefDialog.scrollTop = 0;
+};
+document.getElementById('sample-close').onclick = () => briefDialog.close();
+briefDialog.addEventListener('close', () => { if (!briefDialog.open) clearBrief(briefBody); });
 
 const devices = [
   { id: 'gateway', kind: 'gateway', hostname: 'CORE-GATEWAY', displayName: '示例网关', ip: '192.0.2.1' },

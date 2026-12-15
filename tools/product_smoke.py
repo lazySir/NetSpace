@@ -18,12 +18,12 @@ def main():
         raise AssertionError('No discovery in local documentation tests')
     store = NetworkStore()
     with create_server(port=0, interfaces_provider=lambda: [adapter], scanner=no_scan, store=store) as server:
-        for day in range(29, -1, -1):
-            if day in (26, 17, 8, 4):
+        for day in range(59, -1, -1):
+            if day in (51, 37, 26, 17, 8, 4):
                 continue
             devices = []
             for i, name in enumerate(['Studio Gateway', 'DESIGN-PC', 'Studio Tablet', 'Speaker', 'Media TV', 'NAS', 'Notebook', 'Printer', 'Desk Lamp', 'Bridge', 'Camera', 'Studio Phone']):
-                if i >= [12, 9, 11, 7, 6, 10, 8][day % 7]:
+                if i >= ([12, 9, 11, 7, 6, 10, 8] if day < 7 else [9, 8, 8, 9, 11, 10, 10])[day % 7]:
                     continue
                 ip = '192.0.2.' + str(1 if not i else 19+i + (30 if i == 2 and day % 3 else 0))
                 devices.append(dict(id=ip, ip=ip, kind=['gateway', 'self'][i] if i < 2 else 'device',

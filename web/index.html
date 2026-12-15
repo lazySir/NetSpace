@@ -7,6 +7,7 @@
   <meta name="description" content="本机局域网设备发现与三维网络关系可视化。空间位置为模拟布局。">
   <title>NETSPACE · 局域网视界</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/brief.css">
   <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -233,8 +234,23 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <dialog class="ns-modal" id="activity" aria-labelledby="activity-title">
     <header><div><small>LOCAL HISTORY  /  本地历史</small><h2 id="activity-title">网络变化看板</h2></div><button type="button" class="compact-button" id="activity-close">关闭</button></header>
-    <div class="activity-range"><span id="activity-network"></span><div><button data-days="7" aria-pressed="true">7 天</button><button data-days="30" aria-pressed="false">30 天</button></div></div>
+    <div id="activity-network"></div>
+    <div class="nb-controls">
+      <div id="activity-views" role="group" aria-label="查看方式">
+        <button type="button" id="activity-brief-tab" aria-pressed="true" aria-controls="activity-brief">变化简报</button>
+        <button type="button" id="activity-calendar-tab" aria-pressed="false" aria-controls="activity-body">趋势与日历</button>
+      </div>
+      <div id="activity-period" role="group" aria-label="查看历史时段">
+        <button type="button" id="activity-earlier" aria-label="上一期" title="上一期">‹</button>
+        <label>截至 <input type="date" id="activity-end" min="0001-03-01" required></label>
+        <button type="button" id="activity-later" aria-label="下一期" title="下一期">›</button>
+        <button type="button" id="activity-today">今天</button>
+      </div>
+      <div role="group" aria-label="统计范围"><button type="button" data-days="7" aria-pressed="true">7 天</button><button type="button" data-days="30" aria-pressed="false">30 天</button></div>
+    </div>
     <p id="activity-status" role="status"></p>
+    <button id="activity-last" type="button" class="nb-action" hidden></button>
+    <section id="activity-brief" aria-label="变化简报" hidden></section>
     <section id="activity-body" hidden>
       <div id="activity-totals"></div>
       <h3>每日设备数 <small>当天最后一份快照</small></h3>
@@ -242,7 +258,7 @@
       <p id="activity-caption" aria-live="polite"></p>
       <h3>变化日历 <small>数字为当天变化条数</small></h3>
       <div id="activity-calendar"></div>
-      <h3>最近一次发现的设备分组</h3><div id="activity-groups"></div>
+      <h3>当前设备分组 <small>按最近一次记录，不随截止日期切换</small></h3><div id="activity-groups"></div>
       <p>点击有记录的日期回看快照。空白表示没有保留记录。每个网络最多保留 500 份快照。</p>
     </section>
   </dialog>

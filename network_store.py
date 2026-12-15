@@ -402,12 +402,15 @@ class NetworkStore:
                      'deviceCount': row['device_count'], 'changeCount': row['change_count'],
                      'durationMs': row['duration_ms']} for row in rows]
 
-    def activity(self, network_id, days, today=None):
+    def activity(self, network_id, days, today=None, *, end=None):
         """Summarize retained observations using the host's local calendar."""
         if days not in (7, 30) or not re.fullmatch(r'[0-9a-f]{32}', network_id or ''):
             raise ValueError('请选择有效网络和日期范围。')
         today = today or datetime.date.today()
-        dates = [(today - datetime.timedelta(days=i)).isoformat() for i in reversed(range(days))]
+        end = today if end is None else end
+        if end > today or end.toordinal() < 60:
+            raise ValueError('截止日期不在可选范围内。')
+        dates = [(end - datetime.timedelta(days=i)).isoformat() for i in reversed(range(days * 2))]
         buckets = {day: dict(date=day, devices=None, scans=0, changes=0, scanId=None) for day in dates}
         with self._lock:
             if not self._connection.execute('SELECT 1 FROM networks WHERE id=?', (network_id,)).fetchone():
@@ -417,6 +420,13 @@ class NetworkStore:
                 (network_id,)).fetchall()
             profiles = self._connection.execute(
                 'SELECT profile FROM devices WHERE network_id=? AND present=1', (network_id,)).fetchall()
+            # Events and snapshots have separate retention limits. Keep the snapshot
+            # totals authoritative and only classify events tied to this period.
+            events = self._connection.execute(
+                'SELECT scan_id, kind, COUNT(*) AS n FROM events WHERE network_id=? GROUP BY scan_id, kind',
+                (network_id,)).fetchall()
+        current_ids = set()
+        last_recorded = None
         latest = {}
         for row in rows:
             try:
@@ -424,8 +434,12 @@ class NetworkStore:
             except (ValueError, OverflowError, OSError):
                 continue
             day = stamp.date().isoformat()
+            if stamp.date() <= today and (last_recorded is None or day > last_recorded):
+                last_recorded = day
             if day not in buckets:
                 continue
+            if day >= dates[days]:
+                current_ids.add(row['id'])
             bucket = buckets[day]
             bucket['scans'] += 1
             bucket['changes'] += row['change_count']
@@ -433,7 +447,18 @@ class NetworkStore:
                 bucket.update(devices=row['device_count'], scanId=row['id'])
                 latest[day] = stamp
         groups = Counter(json.loads(row['profile']).get('group', '').strip() or '未分组' for row in profiles)
-        return {'networkId': network_id, 'days': list(buckets.values()), 'groups': groups.most_common()}
+        periods = list(buckets.values())
+        previous, current = periods[:days], periods[days:]
+        for bucket in previous:
+            del bucket['scanId']
+        kinds = dict.fromkeys(('new', 'returned', 'ip_changed', 'not_seen'), 0)
+        for event in events:
+            if event['scan_id'] in current_ids and event['kind'] in kinds:
+                kinds[event['kind']] += event['n']
+        kinds['other'] = sum(day['changes'] for day in current) - sum(kinds.values())
+        return {'networkId': network_id, 'days': current, 'previousDays': previous,
+                'changeKinds': kinds, 'groups': groups.most_common(),
+                'today': today.isoformat(), 'lastRecorded': last_recorded}
 
     def get_scan(self, scan_id):
         if isinstance(scan_id, int) and not 0 < scan_id < 2 ** 63:

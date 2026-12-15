@@ -66,3 +66,6 @@ footer { color: #92b29b; font-size: 12px; padding: 28px 0; }
   .camera-demo-card { margin-top: 0; }
   footer { line-height: 1.6; }
 }
+#try-brief { display:inline-flex; align-items:center; gap:12px; min-height:44px; margin-top:6px; padding:0; background:none; border:0; font-size:14px; font-weight:600; color:var(--green); }
+#try-brief:hover { text-decoration:underline; text-underline-offset:4px; }
+#sample-brief { font-size:14px; }

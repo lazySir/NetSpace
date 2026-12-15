@@ -17,7 +17,8 @@ async function run() {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'assets/static-demo.js'), 'utf8');
   assert.equal(fs.existsSync(path.join(root, 'THREE-LICENSE.txt')), true, 'redistributed Three.js assets include their license');
-  for (const marker of forbidden) assert.equal((html + app).includes(marker), false, 'static demo must not include ' + marker);
+  const brief = fs.readFileSync(path.join(root,'assets/brief.js'),'utf8');
+  for (const marker of forbidden) assert.equal((html + app + brief).includes(marker), false, 'static demo must not include ' + marker);
   const server = http.createServer((request, response) => {
     let pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
     pathname = pathname.replace(/^\/NetSpace(?=\/|$)/, '') || '/';
@@ -43,6 +44,13 @@ async function run() {
     assert.equal(await page.locator('#get-windows').getAttribute('href'), 'https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Setup-x64.msi');
     assert.ok(await page.locator('a[href$="NetSpace-Windows-x64.zip"]').count());
     assert.ok(await page.locator('a[href$="docs/guide.md"]').count());
+    await page.click('#try-brief');
+    await page.locator('#sample-brief').screenshot({path:path.join(screenshots,'netspace-brief-sample.png')});
+    await page.locator('#sample-brief [data-bar][aria-pressed=true]').press('Home');
+    assert.match(await page.locator('#sample-brief [data-detail]').textContent(),/12\/08/);
+    await page.keyboard.press('ArrowRight');
+    assert.match(await page.locator('#sample-brief [data-detail]').textContent(),/12\/09/);
+    await page.click('#sample-close');
     await page.click('#try-demo');
     assert.equal(new URL(page.url()).hash, '#demo');
     assert.equal(await page.locator('#device-total').textContent(), '09');
@@ -102,9 +110,29 @@ async function run() {
     assert.equal(await offline.locator('#device-list li').count(),1);
     await offline.click('[data-preview="activity"]');
     await offline.locator('#preview-activity img').evaluate(img => img.decode());
+    await offline.click('#try-brief');
+    const sample = offline.locator('#sample-brief');
+    assert.match(await sample.textContent(), /虚构示例/);
+    assert.match(await sample.textContent(), /较上期多 6 条/);
+    assert.equal(await sample.locator('[data-bar]').count(),7);
+    await sample.locator('[data-bar]').first().click();
+    assert.match(await sample.locator('[data-detail]').textContent(),/12\/08/);
+    await sample.locator('[data-days="30"]').click();
+    assert.equal(await sample.locator('[data-bar]').count(),30);
+    assert.match(await sample.textContent(),/记录不全/);
+    const saved = offline.waitForEvent('download',{timeout:6000});
+    await sample.locator('[data-export]').click();
+    const file = await saved;
+    assert.equal(file.suggestedFilename(),'NetSpace-Sample-30d-2026-12-14.png');
+    await file.saveAs(path.join(screenshots,'netspace-brief-sample-30d.png'));
+    await offline.setViewportSize({width:320,height:800});
+    assert.ok(await sample.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await sample.screenshot({path:path.join(screenshots,'netspace-brief-mobile.png')});
+    await offline.keyboard.press('Escape');
+    assert.equal(await offline.evaluate(()=>document.activeElement.id),'try-brief');
     await offline.close();
     assert.deepEqual(failures, []);
-    console.log(JSON.stringify({ result: 'PASS', checks: ['download links', 'feature previews', 'offline file', 'synthetic devices and links', 'three-dimensional scene', 'search and selection', 'motion and reset controls', 'fixed camera examples', '320px layout', 'no API or external requests'], loadedResources: requests.map(url => new URL(url).pathname) }));
+    console.log(JSON.stringify({ result: 'PASS', checks: ['download links', 'feature previews', 'interactive change brief', 'offline file', 'synthetic devices and links', 'three-dimensional scene', 'search and selection', 'motion and reset controls', 'fixed camera examples', '320px layout', 'no API or external requests'], loadedResources: requests.map(url => new URL(url).pathname) }));
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

@@ -21,6 +21,11 @@ internal sealed partial class Window {
             await core.ExecuteScriptAsync("document.getElementById('rotate-button').closest('section').scrollIntoView({block:'center',behavior:'instant'})");
             await Task.Delay(500);
             using (var stream = File.Create("netspace-desktop.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
+            await core.ExecuteScriptAsync("document.getElementById('activity-open').click()");
+            if (await core.ExecuteScriptAsync("document.querySelectorAll('#activity-brief [data-bar]').length === 7 && !document.querySelector('#activity-brief [data-replay]')") != "true") throw new Exception("Sample report missing");
+            await core.ExecuteScriptAsync("document.querySelector('#activity [data-days=\"30\"]').click()");
+            if (await core.ExecuteScriptAsync("document.querySelectorAll('#activity-brief [data-bar]').length === 30") != "true") throw new Exception("Report period did not change");
+            await core.ExecuteScriptAsync("document.getElementById('activity-close').click()");
             menu.Show(this, new System.Drawing.Point(50, 50));
             await Task.Delay(200);
             using (var bitmap = new System.Drawing.Bitmap(menu.Width, menu.Height)) {
@@ -35,7 +40,7 @@ internal sealed partial class Window {
             showEvent.Set();
             await Task.Delay(600);
             if (!Visible || WindowState == FormWindowState.Minimized) throw new Exception("Restore failed");
-            File.WriteAllText("result.txt", "PASSED: demo, tray minimize, restore event, exit");
+            File.WriteAllText("result.txt", "PASSED: demo, 7/30-day brief, tray minimize, restore event, exit");
             menu.Items[3].PerformClick();
         } catch (Exception error) { File.WriteAllText("result.txt", error.ToString()); result = 3; Close(); }
     }

@@ -26,7 +26,9 @@ def main():
         archive_names = set(archive.namelist())
         assert 'FUSE-LICENSE.txt' in archive_names, 'Windows distribution must include the vendored Fuse.js license'
         assert 'THIRD_PARTY_NOTICES.md' in archive_names, 'Windows distribution must include third-party notices'
-        for entry in ('NetSpace-Demo.html', 'docs/guide.md', 'docs/images/netspace-welcome.png', 'docs/images/netspace-updates.png'):
+        for entry in ('NetSpace-Demo.html', 'docs/guide.md', 'docs/images/netspace-welcome.png', 'docs/images/netspace-updates.png',
+                      'docs/images/netspace-brief.png', 'docs/images/netspace-brief-sample.png',
+                      'docs/images/netspace-brief-export.png'):
             assert entry in archive_names, 'Missing offline content: ' + entry
         assert archive.read('NetSpace.exe') == Path(args.exe).read_bytes()
     checksums = (distribution.parent / 'NetSpace-SHA256.txt').read_text('ascii').splitlines()
@@ -92,7 +94,7 @@ def main():
                 raise RuntimeError('Packaged application exited before startup')
             try:
                 health = request('/api/health', timeout=1)
-                assert health == {'app': 'NetSpace', 'version': '2.0.0'}
+                assert health == {'app': 'NetSpace', 'version': '2.1.0'}
                 break
             except Exception:
                 if time.monotonic() > deadline:
@@ -114,7 +116,7 @@ def main():
         wait_start()
         assert (Path(data_folder.name) / 'NetSpace' / 'netspace.log').is_file(), 'Expected isolated startup logs'
         checks.append('bundled runtime and isolated application logs')
-        for resource in ('/', '/app.js', '/activity.js', '/layout.js', '/preferences.js', '/welcome.js', '/api.js', '/device-check.js', '/device-check-report.js', '/web-header-check.js', '/camera-check.js', '/device-timeline.js', '/data-cleanup.js', '/device-archive.js', '/archive-search.js', '/workspace.js', '/csv.js', '/identity.js', '/scene.js', '/style.css',
+        for resource in ('/', '/app.js', '/activity.js', '/brief.js', '/brief.css', '/layout.js', '/preferences.js', '/welcome.js', '/api.js', '/device-check.js', '/device-check-report.js', '/web-header-check.js', '/camera-check.js', '/device-timeline.js', '/data-cleanup.js', '/device-archive.js', '/archive-search.js', '/workspace.js', '/csv.js', '/identity.js', '/scene.js', '/style.css',
                          '/vendor/three.module.js', '/vendor/three.core.js', '/vendor/OrbitControls.js', '/vendor/fuse.min.js'):
             bundled = request(resource)
             assert len(bundled) > 100, resource
