@@ -28,7 +28,7 @@ async function run() {
         assert.deepEqual(req.postDataJSON(), {confirmed:true});
         updateRequests++;
         if (updateRequests === 1) return route.fulfill({status:503,json:{error:'offline'}});
-        return route.fulfill({json:{current:'2.1.0',latest:'2.10.0',available:true}});
+        return route.fulfill({json:{current:'2.1.1',latest:'2.10.0',available:true}});
       }
       if (url.origin !== base || route.request().method() !== 'GET' && !['/api/profile','/api/backup-preview'].includes(url.pathname)) {
         errors.push(url.pathname); return route.abort();
@@ -239,7 +239,7 @@ async function run() {
     await page.click('#preferences-open');
     assert.equal(updateRequests, 0, 'no update lookup on startup, language changes or opening settings');
     await page.waitForSelector('#app-version:not(:empty)');
-    assert.equal(await page.textContent('#app-version'), 'v2.1.0');
+    assert.equal(await page.textContent('#app-version'), 'v2.1.1');
     assert.equal(await page.getAttribute('#release-page','href'), 'https://github.com/lazySir/NetSpace/releases/latest');
     await page.selectOption('#pref-theme','forest');
     await page.locator('#preferences').screenshot({path:image('updates')});

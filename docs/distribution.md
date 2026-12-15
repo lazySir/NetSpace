@@ -9,9 +9,9 @@
 - `NetSpace-Demo.html` 可单独分发。`NetSpace.exe` 和 `NetSpace-Source.zip` 分别用于便携运行和源码构建。
 - `NetSpace-SHA256.txt` 列出此次构建的五个文件及其摘要。不同机器构建的安装包可能不同，请用同一次构建生成的清单校验。
 
-运行 `./tools/installer_smoke.ps1 -OutputDirectory dist/release -Version 2.1.0` 只读检查 MSI 元数据。运行 `python tools/packaged_smoke.py --exe dist/release/NetSpace.exe --no-network --port 18766` 检查校验清单、便携包内容和隔离数据目录下的程序启动、关闭。
+运行 `./tools/installer_smoke.ps1 -OutputDirectory dist/release -Version 2.1.1` 只读检查 MSI 元数据。运行 `python tools/packaged_smoke.py --exe dist/release/NetSpace.exe --no-network --port 18766` 检查校验清单、便携包内容和隔离数据目录下的程序启动、关闭。
 
-推送 `main` 后，Windows 工作流先检查日期范围、历史统计、页面并发加载、简报分享字段和离线演示，再构建发行文件。随后在 GitHub 临时运行器上安装旧版测试包、升级、尝试降级并卸载，确认开始菜单、程序文件和保留数据的行为。只有版本标签和手动选定标签的工作流才会发布。打标签前请更新 `app.py` 中的版本、测试、README 和 `docs/release-notes.md`。
+推送 `main` 后，Windows 工作流先检查日期范围、历史统计、页面并发加载、简报分享字段、手动更新和离线演示，再构建发行文件。随后在 GitHub 临时运行器上安装旧版测试包、升级、尝试降级并卸载，确认开始菜单、程序文件和保留数据的行为。只有版本标签和手动选定标签的工作流才会发布。打标签前请更新 `app.py` 中的版本、测试、README 和 `docs/release-notes.md`。
 
 ## 官网与离线演示
 

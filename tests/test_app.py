@@ -296,7 +296,7 @@ class LocalServerTests(unittest.TestCase):
                 self.assertEqual(self.request(path, body, origin)[0], 400)
             self.assertEqual(self.request(path+'?x=1', {'confirmed': True}, origin)[0], 400)
             check.assert_not_called()
-            check.return_value = {'current': '2.1.0', 'latest': '2.1.1', 'available': True}
+            check.return_value = {'current': '2.1.1', 'latest': '2.1.2', 'available': True}
             self.assertEqual(self.request(path, {'confirmed': True}, origin), (200, check.return_value))
             check.assert_called_once_with(self.app.VERSION)
             check.side_effect = self.app.UpdateUnavailable('private details')
@@ -307,7 +307,7 @@ class LocalServerTests(unittest.TestCase):
     def test_interfaces_and_initial_state(self):
         status, health = self.request('/api/health')
         self.assertEqual(status, 200)
-        self.assertEqual(health['version'], '2.1.0')
+        self.assertEqual(health['version'], '2.1.1')
         status, body = self.request('/api/interfaces')
         self.assertEqual(status, 200)
         self.assertEqual(body['interfaces'][0]['id'], '7')

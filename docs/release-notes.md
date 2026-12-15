@@ -1,8 +1,12 @@
-## NetSpace 2.1.0 · 变化简报
+## NetSpace 2.1.1 · 变化简报与手动更新修复
+
+**本次修复**　使用 Windows 手动配置的 HTTP 代理时，**偏好设置 → 检查更新** 现在可以通过代理查询 GitHub 版本号，并遵循代理例外设置。只有点击按钮时才查询，不自动下载或安装。若旧版无法联网检查，可直接从下方下载安装包升级。
+
+### 体验 2.1 系列的变化简报
 
 打开 **历史 → 选择网络 → 变化看板**，就能看到过去 7 天或 30 天的变化。选择截止日期即可回顾更早的时段。点击柱子，再点 **回看当天**，打开当天最后一份保留快照。
 
-![使用虚构数据的七天简报，两周每天都有记录，本期比上期多六条变化](https://raw.githubusercontent.com/lazySir/NetSpace/v2.1.0/docs/images/netspace-brief-sample.png)
+![使用虚构数据的七天简报，两周每天都有记录，本期比上期多六条变化](https://raw.githubusercontent.com/lazySir/NetSpace/v2.1.1/docs/images/netspace-brief-sample.png)
 
 - **看懂缺失记录**　`0` 表示有记录且没有变化，`—` 表示没有保留快照。只有两期每天都有记录时才显示增减。超过保留范围的事件会标为“明细缺失”。
 - **分享统计**　复制中文摘要，或在本机导出 1600 × 1000 的 PNG。简报不含网络名称、IP、MAC、设备名、备注或分组。直接截取工作区或导出 2D 分组图时仍需检查隐私。
@@ -21,4 +25,4 @@
 
 Windows 发行文件未做代码签名。可运行 `Get-FileHash .\NetSpace-Setup-x64.msi -Algorithm SHA256`，与同一版本的 `NetSpace-SHA256.txt` 对照。请仅在自己拥有或获准管理的网络中使用。
 
-[图文首页](https://github.com/lazySir/NetSpace/tree/v2.1.0#readme) · [简报操作手册](https://github.com/lazySir/NetSpace/blob/v2.1.0/docs/guide.md#brief-guide)
+[图文首页](https://github.com/lazySir/NetSpace/tree/v2.1.1#readme) · [简报操作手册](https://github.com/lazySir/NetSpace/blob/v2.1.1/docs/guide.md#brief-guide)

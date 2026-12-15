@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/images/netspace-banner.svg" alt="NetSpace 局域网视界" width="100%">
-  <p><b>Windows 10 / 11 · x64 · v2.1.0</b></p>
+  <p><b>Windows 10 / 11 · x64 · v2.1.1</b></p>
   <p><a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Setup-x64.msi"><b>下载 Windows 安装版</b></a>　·　<a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Windows-x64.zip">免安装 ZIP</a>　·　<a href="https://github.com/lazySir/NetSpace/releases/latest/download/NetSpace-Demo.html">离线演示</a>　·　<a href="docs/guide.md">图文手册</a></p>
 </div>
 
@@ -56,7 +56,9 @@
 
 ## 检查更新与卸载
 
-按 **Alt + 逗号**，在 **关于 NetSpace** 查看当前版本。点击 **检查更新** 才会向 GitHub 查询公开版本号。检查不上传设备档案，也不会自动下载或安装。网络暂时不可用时，可稍后重试或直接查看[版本发布页](https://github.com/lazySir/NetSpace/releases)。
+按 **Alt + 逗号**，在 **关于 NetSpace** 查看当前版本。点击 **检查更新** 才会向 GitHub 查询公开版本号。检查不上传设备档案，也不会自动下载或安装。
+
+从 2.1.1 起，手动检查会使用 Windows 为 HTTPS 配置的普通 HTTP 代理，并遵循 GitHub 的代理例外设置。需要代理登录或自动配置脚本的环境，可以用 **打开发布页** 在浏览器中查看[版本发布页](https://github.com/lazySir/NetSpace/releases)。
 
 <img src="docs/images/netspace-updates.png" width="420" alt="偏好设置下方的版本号、检查更新、打开发布页和重看新手引导">
 

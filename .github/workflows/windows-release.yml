@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Verify historical periods, report privacy and offline packaging
+      - name: Verify historical periods, report privacy, update checks and offline packaging
         shell: pwsh
         env:
           PYTHONUTF8: '1'
@@ -37,6 +37,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'Historical date or local page load checks failed.' }
           python -m unittest discover -s tests -p test_release_site.py -q
           if ($LASTEXITCODE) { throw 'Offline packaging checks failed.' }
+          python -m unittest discover -s tests -p test_updates.py -q
+          if ($LASTEXITCODE) { throw 'Manual update checks failed.' }
           node tools/test_brief.cjs
       - name: Install pinned packager
         run: python -m pip install pyinstaller==6.20.0

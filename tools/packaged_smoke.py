@@ -94,7 +94,7 @@ def main():
                 raise RuntimeError('Packaged application exited before startup')
             try:
                 health = request('/api/health', timeout=1)
-                assert health == {'app': 'NetSpace', 'version': '2.1.0'}
+                assert health == {'app': 'NetSpace', 'version': '2.1.1'}
                 break
             except Exception:
                 if time.monotonic() > deadline:

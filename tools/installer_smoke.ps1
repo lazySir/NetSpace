@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [string]$Version = '2.1.0',
+    [string]$Version = '2.1.1',
     [switch]$ExerciseInstall
 )
 # Inspect the MSI without registering anything. Real install/upgrade/remove runs only on a disposable runner.
